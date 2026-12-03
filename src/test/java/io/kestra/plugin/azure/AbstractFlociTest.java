@@ -39,7 +39,7 @@ public abstract class AbstractFlociTest {
     protected static final FlociAzContainer floci;
 
     static {
-        floci = new FlociAzContainer()
+        floci = new FlociAzContainer("floci/floci-az:0.17.0")
             .withStartupTimeout(Duration.ofMinutes(5))
             // Auto mode makes Floci reach the Event Hubs sidecar by container IP, published mode would dial itself.
             .withEnv("FLOCI_AZ_DOCKER_ENDPOINT_MODE", "auto")

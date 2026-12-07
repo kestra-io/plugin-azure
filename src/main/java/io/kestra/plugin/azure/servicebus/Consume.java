@@ -11,11 +11,11 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import com.azure.messaging.servicebus.ServiceBusClientBuilder;
 import com.azure.messaging.servicebus.ServiceBusException;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
+import com.azure.messaging.servicebus.ServiceBusReceiverAsyncClient;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
 import com.azure.messaging.servicebus.models.SubQueue;
@@ -32,6 +32,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import reactor.core.publisher.Mono;
 
 import static io.kestra.core.utils.Rethrow.throwConsumer;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -107,8 +108,7 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
         Duration rMaxReceiveDuration = runContext.render(this.maxReceiveDuration).as(Duration.class)
             .orElse(DEFAULT_MAX_RECEIVE_DURATION);
         Optional<Integer> rMaxMessages = runContext.render(this.maxMessages).as(Integer.class);
-        var rReceiveMode = runContext.render(this.receiveMode).as(ServiceBusReceiveMode.class).orElse(DEFAULT_RECEIVE_MODE);
-        var isPeekLock = ServiceBusReceiveMode.PEEK_LOCK == rReceiveMode;
+        var isPeekLock = isPeekLock(runContext);
 
         int rDefaultPullBatchSize = runContext.render(pullBatchSize).as(Integer.class)
             .orElse(DEFAULT_PULL_BATCH_SIZE);
@@ -116,31 +116,30 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
         Instant start = Instant.now();
         try (ServiceBusReceiverClient client = getServiceBusReceiverClientBuilder(runContext).buildClient()) {
             List<ServiceBusReceivedMessage> messages = new ArrayList<>();
-
-            boolean isEnded;
-            do {
-                int numberOfMessagesToPull = rDefaultPullBatchSize;
-                if (rMaxMessages.isPresent()) {
-                    numberOfMessagesToPull = rMaxMessages.get() - messages.size();
-                }
-
-                List<ServiceBusReceivedMessage> latestReceivedMessages = client.receiveMessages(numberOfMessagesToPull, rMaxReceiveDuration).stream().toList();
-                messages.addAll(latestReceivedMessages);
-                isEnded = ended(messages.size(), start, latestReceivedMessages.size(), runContext);
-            } while (!isEnded);
-
             URI uri;
             try {
+                boolean isEnded;
+                do {
+                    int numberOfMessagesToPull = rDefaultPullBatchSize;
+                    if (rMaxMessages.isPresent()) {
+                        numberOfMessagesToPull = rMaxMessages.get() - messages.size();
+                    }
+
+                    List<ServiceBusReceivedMessage> latestReceivedMessages = client.receiveMessages(numberOfMessagesToPull, rMaxReceiveDuration).stream().toList();
+                    messages.addAll(latestReceivedMessages);
+                    isEnded = ended(messages.size(), start, latestReceivedMessages.size(), runContext);
+                } while (!isEnded);
+
                 uri = writeToFile(messages, runContext, rSerdeType);
             } catch (Exception e) {
                 if (isPeekLock) {
-                    settle(messages, client::abandon, "abandon", runContext);
+                    messages.forEach(message -> Settlement.ABANDON.apply(client, message, runContext));
                 }
                 throw e;
             }
 
             if (isPeekLock) {
-                settle(messages, client::complete, "complete", runContext);
+                messages.forEach(message -> Settlement.COMPLETE.apply(client, message, runContext));
             }
 
             return new Output(messages.size(), uri);
@@ -151,8 +150,7 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
         Optional<String> rQueueName = runContext.render(this.queueName).as(String.class);
         Optional<String> rTopicName = runContext.render(this.topicName).as(String.class);
         Optional<String> rSubscriptionName = runContext.render(this.subscriptionName).as(String.class);
-        ServiceBusReceiveMode rReceiveMode = runContext.render(this.receiveMode).as(ServiceBusReceiveMode.class)
-            .orElse(DEFAULT_RECEIVE_MODE);
+        ServiceBusReceiveMode rReceiveMode = renderReceiveMode(runContext);
         Optional<SubQueue> rSubQueue = runContext.render(this.subQueue).as(SubQueue.class);
 
         ServiceBusClientBuilder.ServiceBusReceiverClientBuilder receiverBuilder = applyAuth(
@@ -194,17 +192,12 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
         return rMaxMessages.isPresent() && rMaxMessages.get() <= maxMessages;
     }
 
-    private static void settle(List<ServiceBusReceivedMessage> messages, Consumer<ServiceBusReceivedMessage> settlement, String settlementName, RunContext runContext) {
-        for (var message : messages) {
-            try {
-                settlement.accept(message);
-            } catch (ServiceBusException e) {
-                runContext.logger().warn(
-                    "Could not {} Service Bus message '{}', so it may be delivered again: {}",
-                    settlementName, message.getMessageId(), e.getMessage()
-                );
-            }
-        }
+    boolean isPeekLock(RunContext runContext) throws IllegalVariableEvaluationException {
+        return ServiceBusReceiveMode.PEEK_LOCK == renderReceiveMode(runContext);
+    }
+
+    private ServiceBusReceiveMode renderReceiveMode(RunContext runContext) throws IllegalVariableEvaluationException {
+        return runContext.render(this.receiveMode).as(ServiceBusReceiveMode.class).orElse(DEFAULT_RECEIVE_MODE);
     }
 
     private URI writeToFile(List<ServiceBusReceivedMessage> messages, RunContext runContext, SerdeType serdeType)
@@ -221,6 +214,58 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
             );
             outputFile.flush();
             return runContext.storage().putFile(tempFile);
+        }
+    }
+
+    enum Settlement {
+        COMPLETE {
+            @Override
+            void settle(ServiceBusReceiverClient client, ServiceBusReceivedMessage message) {
+                client.complete(message);
+            }
+
+            @Override
+            Mono<Void> settle(ServiceBusReceiverAsyncClient client, ServiceBusReceivedMessage message) {
+                return client.complete(message);
+            }
+        },
+        ABANDON {
+            @Override
+            void settle(ServiceBusReceiverClient client, ServiceBusReceivedMessage message) {
+                client.abandon(message);
+            }
+
+            @Override
+            Mono<Void> settle(ServiceBusReceiverAsyncClient client, ServiceBusReceivedMessage message) {
+                return client.abandon(message);
+            }
+        };
+
+        abstract void settle(ServiceBusReceiverClient client, ServiceBusReceivedMessage message);
+
+        abstract Mono<Void> settle(ServiceBusReceiverAsyncClient client, ServiceBusReceivedMessage message);
+
+        void apply(ServiceBusReceiverClient client, ServiceBusReceivedMessage message, RunContext runContext) {
+            try {
+                settle(client, message);
+            } catch (ServiceBusException e) {
+                logFailure(message, runContext, e);
+            }
+        }
+
+        Mono<Void> apply(ServiceBusReceiverAsyncClient client, ServiceBusReceivedMessage message, RunContext runContext) {
+            return Mono.defer(() -> settle(client, message))
+                .onErrorResume(e -> {
+                    logFailure(message, runContext, e);
+                    return Mono.empty();
+                });
+        }
+
+        private void logFailure(ServiceBusReceivedMessage message, RunContext runContext, Throwable e) {
+            runContext.logger().warn(
+                "Could not {} Service Bus message '{}', so it may be delivered again: {}",
+                name().toLowerCase(), message.getMessageId(), e.getMessage()
+            );
         }
     }
 

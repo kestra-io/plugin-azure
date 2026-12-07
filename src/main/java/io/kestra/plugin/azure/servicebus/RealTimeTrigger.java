@@ -17,6 +17,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import static io.kestra.plugin.azure.servicebus.AbstractServiceBusTask.*;
 import static io.kestra.plugin.azure.servicebus.Consume.RECEIVE_MODE_DESCRIPTION;
@@ -123,21 +124,39 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
             .tenantId(tenantId)
             .build();
 
+        var isPeekLock = ServiceBusReceiveMode.PEEK_LOCK == runContext.render(this.receiveMode).as(ServiceBusReceiveMode.class).orElse(DEFAULT_RECEIVE_MODE);
+
         var client = consume.getServiceBusReceiverClientBuilder(runContext).disableAutoComplete().buildAsyncClient();
-        return client.receiveMessages().map(
-            (ServiceBusReceivedMessage serviceBusMessage) -> Message.builder()
-                .body(rSerdeType.deserialize(serviceBusMessage.getBody()))
-                .messageId(serviceBusMessage.getMessageId())
-                .subject(serviceBusMessage.getSubject())
-                .build()
-        ).map(
-            (message) -> TriggerService.generateRealtimeExecution(
+        return client.receiveMessages().concatMap(serviceBusMessage -> {
+            var execution = TriggerService.generateRealtimeExecution(
                 this,
                 conditionContext,
                 context,
-                message
-            )
-        ).doFinally(signalType -> client.close());
+                Message.builder()
+                    .body(rSerdeType.deserialize(serviceBusMessage.getBody()))
+                    .messageId(serviceBusMessage.getMessageId())
+                    .subject(serviceBusMessage.getSubject())
+                    .build()
+            );
 
+            if (!isPeekLock) {
+                return Flux.just(execution);
+            }
+
+            return Mono.just(execution).concatWith(complete(client, serviceBusMessage, runContext));
+        }).doFinally(signalType -> client.close());
+
+    }
+
+    private static Mono<Execution> complete(ServiceBusReceiverAsyncClient client, ServiceBusReceivedMessage message, RunContext runContext) {
+        return Mono.defer(() -> client.complete(message))
+            .onErrorResume(e -> {
+                runContext.logger().warn(
+                    "Could not complete Service Bus message '{}', so it may be delivered again: {}",
+                    message.getMessageId(), e.getMessage()
+                );
+                return Mono.empty();
+            })
+            .then(Mono.empty());
     }
 }

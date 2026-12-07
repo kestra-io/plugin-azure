@@ -11,8 +11,10 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import com.azure.messaging.servicebus.ServiceBusClientBuilder;
+import com.azure.messaging.servicebus.ServiceBusException;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
@@ -105,6 +107,8 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
         Duration rMaxReceiveDuration = runContext.render(this.maxReceiveDuration).as(Duration.class)
             .orElse(DEFAULT_MAX_RECEIVE_DURATION);
         Optional<Integer> rMaxMessages = runContext.render(this.maxMessages).as(Integer.class);
+        var rReceiveMode = runContext.render(this.receiveMode).as(ServiceBusReceiveMode.class).orElse(DEFAULT_RECEIVE_MODE);
+        var isPeekLock = ServiceBusReceiveMode.PEEK_LOCK == rReceiveMode;
 
         int rDefaultPullBatchSize = runContext.render(pullBatchSize).as(Integer.class)
             .orElse(DEFAULT_PULL_BATCH_SIZE);
@@ -125,10 +129,21 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
                 isEnded = ended(messages.size(), start, latestReceivedMessages.size(), runContext);
             } while (!isEnded);
 
-            return new Output(
-                messages.size(),
-                writeToFile(messages, runContext, rSerdeType)
-            );
+            URI uri;
+            try {
+                uri = writeToFile(messages, runContext, rSerdeType);
+            } catch (Exception e) {
+                if (isPeekLock) {
+                    settle(messages, client::abandon, "abandon", runContext);
+                }
+                throw e;
+            }
+
+            if (isPeekLock) {
+                settle(messages, client::complete, "complete", runContext);
+            }
+
+            return new Output(messages.size(), uri);
         }
     }
 
@@ -177,6 +192,19 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
     private boolean endedByMaxMessages(int maxMessages, RunContext runContext) throws IllegalVariableEvaluationException {
         Optional<Integer> rMaxMessages = runContext.render(this.maxMessages).as(Integer.class);
         return rMaxMessages.isPresent() && rMaxMessages.get() <= maxMessages;
+    }
+
+    private static void settle(List<ServiceBusReceivedMessage> messages, Consumer<ServiceBusReceivedMessage> settlement, String settlementName, RunContext runContext) {
+        for (var message : messages) {
+            try {
+                settlement.accept(message);
+            } catch (ServiceBusException e) {
+                runContext.logger().warn(
+                    "Could not {} Service Bus message '{}', so it may be delivered again: {}",
+                    settlementName, message.getMessageId(), e.getMessage()
+                );
+            }
+        }
     }
 
     private URI writeToFile(List<ServiceBusReceivedMessage> messages, RunContext runContext, SerdeType serdeType)

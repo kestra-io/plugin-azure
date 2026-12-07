@@ -113,7 +113,7 @@ class ServiceBusMessageSettlementTest {
         when(client.complete(any())).thenAnswer(invocation -> Mono.fromRunnable(completions::incrementAndGet));
         var completionsAtEmission = new ArrayList<Integer>();
 
-        try (MockedConstruction<Consume> ignored = mockConsumeConstruction(client, true)) {
+        try (var ignored = mockConsumeConstruction(client, true)) {
             var trigger = realTimeTrigger(ServiceBusReceiveMode.PEEK_LOCK, SerdeType.STRING);
             var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 
@@ -135,7 +135,7 @@ class ServiceBusMessageSettlementTest {
         var client = asyncClient(invalidJson);
         when(client.abandon(any())).thenReturn(Mono.empty());
 
-        try (MockedConstruction<Consume> ignored = mockConsumeConstruction(client, true)) {
+        try (var ignored = mockConsumeConstruction(client, true)) {
             var trigger = realTimeTrigger(ServiceBusReceiveMode.PEEK_LOCK, SerdeType.JSON);
             var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 
@@ -152,7 +152,7 @@ class ServiceBusMessageSettlementTest {
     void shouldNotCompleteMessagesWhenRealTimeTriggerUsesReceiveAndDelete() throws Exception {
         var client = asyncClient(message("m1", "first"));
 
-        try (MockedConstruction<Consume> ignored = mockConsumeConstruction(client, false)) {
+        try (var ignored = mockConsumeConstruction(client, false)) {
             var trigger = realTimeTrigger(ServiceBusReceiveMode.RECEIVE_AND_DELETE, SerdeType.STRING);
             var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Optional;
 
 import com.azure.messaging.servicebus.ServiceBusClientBuilder;
-import com.azure.messaging.servicebus.ServiceBusException;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceiverAsyncClient;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
@@ -95,7 +94,11 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
     private static final ServiceBusReceiveMode DEFAULT_RECEIVE_MODE = ServiceBusReceiveMode.PEEK_LOCK;
     private static final int DEFAULT_PULL_BATCH_SIZE = 100;
 
-    public static final String RECEIVE_MODE_DESCRIPTION = "Service Bus receive mode; defaults to PEEK_LOCK";
+    public static final String RECEIVE_MODE_DESCRIPTION = """
+        Service Bus receive mode; defaults to PEEK_LOCK.
+        With PEEK_LOCK, each message is completed, and so removed from the queue or subQueue (including DEAD_LETTER_QUEUE), once it has been written to internal storage (Consume and Trigger) or once its execution has been emitted (RealTimeTrigger); if that step fails, the message is abandoned so it is delivered again.
+        With RECEIVE_AND_DELETE, each message is removed as soon as it is received.
+        """;
     public static final String SUB_QUEUE_DESCRIPTION = "SubQueue type to connect to (e.g., DEAD_LETTER_QUEUE)";
     public static final String MAX_MESSAGES_DESCRIPTION = "Maximum messages to consume before returning; leave empty for no cap";
     public static final String MAX_RECEIVE_DURATION_DESCRIPTION = """
@@ -248,7 +251,7 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
         void apply(ServiceBusReceiverClient client, ServiceBusReceivedMessage message, RunContext runContext) {
             try {
                 settle(client, message);
-            } catch (ServiceBusException e) {
+            } catch (RuntimeException e) {
                 logFailure(message, runContext, e);
             }
         }

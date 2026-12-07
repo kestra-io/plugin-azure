@@ -67,6 +67,7 @@ class ServiceBusMessageSettlementTest {
     void shouldAbandonConsumedMessagesWhenWritingThemFails() throws Exception {
         var invalidJson = message("m1", "{not json");
         var client = syncClient(invalidJson);
+        doThrow(new IllegalStateException("The receiver is disposed.")).when(client).abandon(invalidJson);
         var consume = spyConsume(client, ServiceBusReceiveMode.PEEK_LOCK, SerdeType.JSON);
 
         assertThatThrownBy(() -> consume.run(runContextFactory.of())).hasRootCauseInstanceOf(JsonProcessingException.class);
@@ -95,7 +96,7 @@ class ServiceBusMessageSettlementTest {
         var expired = message("m1", "first");
         var second = message("m2", "second");
         var client = syncClient(expired, second);
-        doThrow(lockLost()).when(client).complete(expired);
+        doThrow(new IllegalStateException("Timeout on blocking read")).when(client).complete(expired);
 
         var output = spyConsume(client, ServiceBusReceiveMode.PEEK_LOCK, SerdeType.STRING).run(runContextFactory.of());
 

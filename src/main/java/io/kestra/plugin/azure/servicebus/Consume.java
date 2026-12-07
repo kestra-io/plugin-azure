@@ -153,7 +153,7 @@ public class Consume extends AbstractServiceBusTask implements RunnableTask<Cons
         Optional<String> rQueueName = runContext.render(this.queueName).as(String.class);
         Optional<String> rTopicName = runContext.render(this.topicName).as(String.class);
         Optional<String> rSubscriptionName = runContext.render(this.subscriptionName).as(String.class);
-        ServiceBusReceiveMode rReceiveMode = renderReceiveMode(runContext);
+        var rReceiveMode = renderReceiveMode(runContext);
         Optional<SubQueue> rSubQueue = runContext.render(this.subQueue).as(SubQueue.class);
 
         ServiceBusClientBuilder.ServiceBusReceiverClientBuilder receiverBuilder = applyAuth(

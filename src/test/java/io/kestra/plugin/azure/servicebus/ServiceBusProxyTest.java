@@ -29,9 +29,10 @@ class ServiceBusProxyTest {
                 .queueName(Property.ofValue("queue"))
                 .proxy(proxy.configuration(PASSWORD))
                 .build();
-            var client = task.getServiceBusReceiverClientBuilder(runContextFactory.of()).buildClient();
-
-            proxy.awaitAuthenticated(() -> client.receiveMessages(1).stream().toList());
+            // closed before the proxy so the client's background retries cannot reach another test's proxy
+            try (var client = task.getServiceBusReceiverClientBuilder(runContextFactory.of()).buildClient()) {
+                proxy.awaitAuthenticated(() -> client.receiveMessages(1).stream().toList());
+            }
 
             assertTrue(proxy.authenticatedRequests.contains("CONNECT namespace.servicebus.windows.net:443"), proxy.allRequests.toString());
         }

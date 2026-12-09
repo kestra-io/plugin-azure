@@ -199,7 +199,7 @@ public class SparkBatchJobCreate extends AbstractAzureIdentityConnection impleme
             .sparkPoolName(rSparkPoolName)
             .credential(this.credentials(runContext));
         proxyHttpClient(runContext).ifPresent(clientBuilder::httpClient);
-        SparkBatchClient client = clientBuilder.buildSparkBatchClient();
+        var client = clientBuilder.buildSparkBatchClient();
 
         SparkBatchJobOptions options = new SparkBatchJobOptions()
             .setName(runContext.render(this.name).as(String.class).orElseThrow())

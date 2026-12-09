@@ -161,13 +161,13 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .orElseThrow(() -> new IllegalArgumentException("endpoint is required"));
 
         var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
-        TokenCredential credential = AiFoundryCredentials.tokenCredential(runContext, httpClient, tenantId, clientId, clientSecret);
+        var credential = AiFoundryCredentials.tokenCredential(runContext, httpClient, tenantId, clientId, clientSecret);
 
         var evalClientBuilder = new AIProjectClientBuilder()
             .endpoint(endpointStr)
             .credential(credential);
         httpClient.ifPresent(evalClientBuilder::httpClient);
-        EvaluationsClient evalClient = evalClientBuilder.buildEvaluationsClient();
+        var evalClient = evalClientBuilder.buildEvaluationsClient();
 
         List<EvaluationRecord> newEvaluations = new ArrayList<>();
         var previousState = readState(runContext, rStateKey, rStateTtl);

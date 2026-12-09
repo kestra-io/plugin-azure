@@ -1,10 +1,11 @@
 package io.kestra.plugin.azure.aifoundry;
 
+import java.util.Optional;
+
 import com.azure.core.credential.KeyCredential;
 import com.azure.core.credential.TokenCredential;
-
-import java.util.Optional;
 import com.azure.core.http.HttpClient;
+
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;

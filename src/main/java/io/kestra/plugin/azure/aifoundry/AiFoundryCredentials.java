@@ -1,11 +1,12 @@
 package io.kestra.plugin.azure.aifoundry;
 
+import java.util.Optional;
+
 import com.azure.core.credential.TokenCredential;
+import com.azure.core.http.HttpClient;
 import com.azure.identity.ClientSecretCredentialBuilder;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 
-import java.util.Optional;
-import com.azure.core.http.HttpClient;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;

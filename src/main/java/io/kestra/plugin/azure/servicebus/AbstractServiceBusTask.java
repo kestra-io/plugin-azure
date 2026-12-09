@@ -2,10 +2,10 @@ package io.kestra.plugin.azure.servicebus;
 
 import java.util.Optional;
 
+import com.azure.core.amqp.AmqpTransportType;
 import com.azure.messaging.servicebus.ServiceBusClientBuilder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import com.azure.core.amqp.AmqpTransportType;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;

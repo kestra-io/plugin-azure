@@ -134,7 +134,7 @@ public class Upload extends AbstractDataLakeWithFile implements RunnableTask<Upl
                     .connectionString(connectionString)
                     .endpoint(endpoint);
                 AzureProxyService.httpClient(runContext, this.proxy).ifPresent(blobServiceClientBuilder::httpClient);
-                BlobServiceClient blobServiceClient = blobServiceClientBuilder.buildClient();
+                var blobServiceClient = blobServiceClientBuilder.buildClient();
 
                 BlobContainerClient containerClient = blobServiceClient.getBlobContainerClient(fileSystem);
                 blobClient = containerClient.getBlobClient(filePath);

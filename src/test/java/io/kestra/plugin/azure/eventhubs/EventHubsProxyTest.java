@@ -31,9 +31,10 @@ class EventHubsProxyTest {
                 .eventHubName(Property.ofValue("hub"))
                 .proxy(proxy.configuration(PASSWORD))
                 .build();
-            var producer = new EventHubClientFactory().createAsyncProducerClient(new EventHubClientConfig<>(runContextFactory.of(), task));
-
-            proxy.awaitAuthenticated(() -> producer.getEventHubProperties().block());
+            // closed before the proxy so the client's background retries cannot reach another test's proxy
+            try (var producer = new EventHubClientFactory().createAsyncProducerClient(new EventHubClientConfig<>(runContextFactory.of(), task))) {
+                proxy.awaitAuthenticated(() -> producer.getEventHubProperties().block());
+            }
 
             assertTrue(proxy.authenticatedRequests.contains("CONNECT namespace.servicebus.windows.net:443"), proxy.allRequests.toString());
         }

@@ -74,7 +74,7 @@ public class GetDeployment extends AbstractAiFoundryTask implements RunnableTask
             .endpoint(this.getEndpoint(runContext))
             .credential(token);
         proxyHttpClient(runContext).ifPresent(clientBuilder::httpClient);
-        DeploymentsClient client = clientBuilder.buildDeploymentsClient();
+        var client = clientBuilder.buildDeploymentsClient();
 
         String deploymentNameRendered = runContext.render(this.deploymentName)
             .as(String.class)

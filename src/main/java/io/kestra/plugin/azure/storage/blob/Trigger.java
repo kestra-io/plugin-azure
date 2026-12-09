@@ -19,7 +19,6 @@ import com.azure.storage.blob.models.BlobProperties;
 import com.azure.storage.blob.models.ListBlobsOptions;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
@@ -31,6 +30,7 @@ import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.*;
 import io.kestra.core.utils.FileUtils;
+import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AbstractConnectionInterface;
 import io.kestra.plugin.azure.shared.AzureClientWithSasInterface;
 import io.kestra.plugin.azure.shared.storage.blob.abstracts.AbstractBlobStorageContainerInterface;
@@ -418,7 +418,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         }
 
         writeState(runContext, rStateKey, previousState, rStateTtl);
-        BlobService.archive(actionBlobs, rAction, this.moveTo, moveTargets, runContext, this, this);
+        BlobService.archive(actionBlobs, rAction, this.moveTo, moveTargets, runContext, this, this, this.proxy);
         var output = Output.builder().blobs(toFire).build();
         return Optional.of(TriggerService.generateExecution(this, conditionContext, context, output));
     }

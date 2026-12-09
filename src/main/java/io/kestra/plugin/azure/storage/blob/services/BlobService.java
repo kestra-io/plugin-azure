@@ -141,7 +141,8 @@ public class BlobService {
         List<Pair<Blob, String>> moveTargets,
         RunContext runContext,
         AbstractConnectionInterface connectionInterface,
-        AzureClientWithSasInterface blobStorageInterface) throws Exception {
+        AzureClientWithSasInterface blobStorageInterface,
+        ProxyConfiguration proxy) throws Exception {
         if (action == ActionInterface.Action.DELETE) {
             for (Blob object : blobsObjects) {
                 if (isDirectoryMarker(object)) {
@@ -155,6 +156,7 @@ public class BlobService {
                     .sharedKeyAccountName(blobStorageInterface.getSharedKeyAccountName())
                     .sharedKeyAccountAccessKey(blobStorageInterface.getSharedKeyAccountAccessKey())
                     .sasToken(blobStorageInterface.getSasToken())
+                    .proxy(proxy)
                     .container(Property.ofValue(object.getContainer()))
                     .name(Property.ofValue(object.getName()))
                     .build();
@@ -174,6 +176,7 @@ public class BlobService {
                     .sharedKeyAccountName(blobStorageInterface.getSharedKeyAccountName())
                     .sharedKeyAccountAccessKey(blobStorageInterface.getSharedKeyAccountAccessKey())
                     .sasToken(blobStorageInterface.getSasToken())
+                    .proxy(proxy)
                     .from(
                         Copy.CopyObject.builder()
                             .container(Property.ofValue(object.getContainer()))

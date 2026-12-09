@@ -2,12 +2,12 @@ package io.kestra.plugin.azure.eventhubs.config;
 
 import java.util.Optional;
 
-import io.kestra.plugin.azure.shared.AzureProxyService.ResolvedProxy;
-import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.client.AzureClientConfig;
 import io.kestra.plugin.azure.eventhubs.EventHubClientInterface;
+import io.kestra.plugin.azure.shared.AzureProxyService.ResolvedProxy;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 
 /**
  * Configuration that uses the {@link RunContext} to render configuration.

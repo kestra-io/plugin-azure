@@ -17,22 +17,22 @@ import com.azure.identity.ClientSecretCredentialBuilder;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 
-import io.kestra.plugin.azure.shared.AzureProxyService;
-import io.kestra.core.http.client.configurations.HttpConfiguration;
-import io.kestra.plugin.azure.client.AzureProxies;
-import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.HttpResponse;
 import io.kestra.core.http.client.HttpClient;
 import io.kestra.core.http.client.HttpClientException;
 import io.kestra.core.http.client.HttpClientResponseException;
+import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.JacksonMapper;
+import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureIdentityConnectionInterface;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;

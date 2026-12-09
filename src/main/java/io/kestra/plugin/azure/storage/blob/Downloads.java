@@ -122,6 +122,7 @@ public class Downloads extends AbstractBlobStorageWithSas
             .sharedKeyAccountName(this.sharedKeyAccountName)
             .sharedKeyAccountAccessKey(this.sharedKeyAccountAccessKey)
             .sasToken(this.sasToken)
+            .proxy(this.proxy)
             .container(this.container)
             .prefix(this.prefix)
             .delimiter(this.delimiter)
@@ -170,7 +171,8 @@ public class Downloads extends AbstractBlobStorageWithSas
             moveTargets,
             runContext,
             this,
-            this
+            this,
+            this.proxy
         );
 
         return Output

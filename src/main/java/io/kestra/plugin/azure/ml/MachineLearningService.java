@@ -41,10 +41,10 @@ import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.BlobContainerClientBuilder;
 
 import java.util.Optional;
-import io.kestra.core.http.client.configurations.ProxyConfiguration;
-import io.kestra.core.http.client.configurations.HttpConfiguration;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.client.HttpClient;
+import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.utils.Await;
 

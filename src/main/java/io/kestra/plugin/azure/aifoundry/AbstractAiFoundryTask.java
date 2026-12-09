@@ -5,14 +5,14 @@ import com.azure.core.credential.TokenCredential;
 
 import java.util.Optional;
 import com.azure.core.http.HttpClient;
-import io.kestra.plugin.azure.shared.AzureProxyService;
-import io.kestra.plugin.azure.client.AzureProxies;
-import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;

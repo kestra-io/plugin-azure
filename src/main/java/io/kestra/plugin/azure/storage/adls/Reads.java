@@ -87,6 +87,7 @@ public class Reads extends AbstractDataLakeConnection implements RunnableTask<Re
             .fileSystem(this.fileSystem)
             .directoryPath(this.directoryPath)
             .sasToken(this.sasToken)
+            .proxy(this.proxy)
             .connectionString(this.connectionString)
             .sharedKeyAccountName(this.sharedKeyAccountName)
             .sharedKeyAccountAccessKey(this.sharedKeyAccountAccessKey)

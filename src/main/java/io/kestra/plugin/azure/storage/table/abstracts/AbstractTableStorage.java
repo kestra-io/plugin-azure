@@ -6,10 +6,10 @@ import com.azure.data.tables.TableServiceClient;
 import com.azure.data.tables.TableServiceClientBuilder;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 
-import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.plugin.azure.storage.abstracts.AbstractStorageWithSas;
 
 import lombok.EqualsAndHashCode;

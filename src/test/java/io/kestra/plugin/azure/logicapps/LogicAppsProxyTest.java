@@ -33,7 +33,7 @@ class LogicAppsProxyTest {
     void resourceManagerClientSendsBasicCredentialsOnTheFirstConnect() throws Exception {
         try (var proxy = new FakeProxy(USER, PASSWORD)) {
             var task = StaticTokenTask.builder()
-                .id("logic")
+                .id("logic-" + IdUtils.create())
                 .type(StaticTokenTask.class.getName())
                 .tenantId(Property.ofValue("tenant"))
                 .subscriptionId(Property.ofValue("subscription"))
@@ -51,7 +51,7 @@ class LogicAppsProxyTest {
     void triggerHandsItsProxyToTheTaskItBuilds() throws Exception {
         try (var proxy = new FakeProxy(USER, PASSWORD)) {
             var trigger = Trigger.builder()
-                .id("trigger")
+                .id("trigger-" + IdUtils.create())
                 .type(Trigger.class.getName())
                 .tenantId(Property.ofValue("tenant"))
                 .clientId(Property.ofValue("client"))

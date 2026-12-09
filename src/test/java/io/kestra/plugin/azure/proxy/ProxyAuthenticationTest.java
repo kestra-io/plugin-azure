@@ -13,6 +13,7 @@ import com.azure.core.credential.TokenRequestContext;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.plugin.azure.auth.OauthAccessToken;
 import io.kestra.plugin.azure.storage.blob.services.BlobService;
 
@@ -103,7 +104,7 @@ class ProxyAuthenticationTest {
 
     private OauthAccessToken oauthTask(FakeProxy proxy, String password) {
         return OauthAccessToken.builder()
-            .id("token")
+            .id("token-" + IdUtils.create())
             .type(OauthAccessToken.class.getName())
             .tenantId(Property.ofValue("tenant"))
             .clientId(Property.ofValue("client"))

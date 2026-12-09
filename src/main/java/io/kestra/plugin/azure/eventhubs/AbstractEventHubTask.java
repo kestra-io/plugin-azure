@@ -1,9 +1,9 @@
 package io.kestra.plugin.azure.eventhubs;
 
-import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
+import io.kestra.plugin.azure.client.AzureProxies;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;

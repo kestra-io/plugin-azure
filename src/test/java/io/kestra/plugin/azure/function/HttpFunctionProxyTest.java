@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.plugin.azure.proxy.FakeProxy;
 
 import jakarta.inject.Inject;
@@ -25,7 +26,7 @@ class HttpFunctionProxyTest {
     void requestGoesThroughTheAuthenticatedProxy() throws Exception {
         try (var proxy = new FakeProxy(USER, PASSWORD)) {
             var task = HttpFunction.builder()
-                .id("function")
+                .id("function-" + IdUtils.create())
                 .type(HttpFunction.class.getName())
                 .url(Property.ofValue("http://function.example.test/api/hello"))
                 .httpMethod(Property.ofValue("GET"))
@@ -43,7 +44,7 @@ class HttpFunctionProxyTest {
     void wrongProxyPasswordFailsWithoutReachingTheFunction() throws Exception {
         try (var proxy = new FakeProxy(USER, PASSWORD)) {
             var task = HttpFunction.builder()
-                .id("function")
+                .id("function-" + IdUtils.create())
                 .type(HttpFunction.class.getName())
                 .url(Property.ofValue("http://function.example.test/api/hello"))
                 .httpMethod(Property.ofValue("GET"))

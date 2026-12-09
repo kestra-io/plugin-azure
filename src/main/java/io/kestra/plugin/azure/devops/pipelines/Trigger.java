@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -170,6 +172,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     protected Property<String> pemCertificate;
 
     @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
+    @Schema(
         title = "Results filter",
         description = """
             Run results that should trigger executions (e.g. `succeeded`, `failed`). If omitted, all completed runs trigger executions.
@@ -241,6 +251,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
             .pemCertificate(this.pemCertificate)
+            .proxy(this.proxy)
             .state(Property.ofValue("completed"))
             .maxRuns(this.maxRuns)
             .build()

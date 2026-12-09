@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -86,6 +88,14 @@ public class NewModelVersionTrigger extends AbstractTrigger implements PollingTr
     @ToString.Exclude
     private Property<String> pemCertificate;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
+
     @Schema(title = "Subscription ID", description = "Azure subscription GUID that owns the Machine Learning workspace")
     @NotNull
     @PluginProperty(group = "main")
@@ -134,6 +144,7 @@ public class NewModelVersionTrigger extends AbstractTrigger implements PollingTr
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
             .pemCertificate(this.pemCertificate)
+            .proxy(this.proxy)
             .subscriptionId(this.subscriptionId)
             .resourceGroupName(this.resourceGroupName)
             .workspaceName(this.workspaceName)

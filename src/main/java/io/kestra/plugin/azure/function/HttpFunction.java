@@ -8,6 +8,8 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.HttpResponse;
@@ -82,6 +84,14 @@ public class HttpFunction extends Task implements RunnableTask<HttpFunction.Outp
     @PluginProperty(dynamic = true, group = "execution")
     protected Property<Duration> maxDuration = Property.ofValue(Duration.ofMinutes(60));
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     @Override
     public HttpFunction.Output run(RunContext runContext) throws Exception {
         String rUrl = runContext.render(url).as(String.class).orElseThrow();
@@ -94,6 +104,7 @@ public class HttpFunction extends Task implements RunnableTask<HttpFunction.Outp
                 .runContext(runContext)
                 .configuration(
                     HttpConfiguration.builder()
+                        .proxy(this.proxy)
                         .timeout(
                             TimeoutConfiguration.builder()
                                 .readIdleTimeout(Property.ofValue(timeout))
@@ -116,7 +127,7 @@ public class HttpFunction extends Task implements RunnableTask<HttpFunction.Outp
                 );
             }
 
-            HttpResponse<String> response = client.request(requestBuilder.build());
+            HttpResponse<String> response = client.request(requestBuilder.build(), String.class);
             String body = response.getBody() != null ? response.getBody() : "";
 
             try {

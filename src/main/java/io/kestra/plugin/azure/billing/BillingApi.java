@@ -5,6 +5,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.HttpResponse;
 import io.kestra.core.http.client.HttpClient;
@@ -27,7 +28,7 @@ class BillingApi implements AutoCloseable {
     private final String token;
     private final HttpClient client;
 
-    BillingApi(RunContext runContext, String token) throws Exception {
+    BillingApi(RunContext runContext, String token, ProxyConfiguration proxy) throws Exception {
         this.runContext = runContext;
         this.token = token;
         this.client = HttpClient.builder()
@@ -35,6 +36,7 @@ class BillingApi implements AutoCloseable {
             .configuration(
                 HttpConfiguration.builder()
                     .followRedirects(Property.ofValue(false))
+                    .proxy(proxy)
                     .timeout(
                         TimeoutConfiguration.builder()
                             .connectTimeout(Property.ofValue(CONNECT_TIMEOUT))

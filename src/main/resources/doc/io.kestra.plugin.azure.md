@@ -42,6 +42,15 @@ These can also be stored as [secrets](https://kestra.io/docs/concepts/secret).
 
 Most tasks require an `endpoint` property pointing to the Azure service endpoint (e.g., a Blob storage URL). Some tasks accept a `scopes` property to override the default OAuth scope (`https://management.azure.com/.default`).
 
+### Proxy
+
+Every task and trigger, except `cli.AzCLI` (set `HTTPS_PROXY` through `env`) and `horizondb` (PostgreSQL over TCP), accepts an optional `proxy` (`type`, `address`, `port`, `username`, `password`). It applies to every client and token call the task makes. When `proxy` is unset or its `type` is `DIRECT`, the connection is direct.
+
+- `type` must be `HTTP` or `SOCKS`. Cosmos DB, Service Bus and Event Hubs only support `HTTP`.
+- Cosmos DB switches to gateway mode when a proxy is set, because direct (TCP) mode bypasses the proxy.
+- Service Bus and Event Hubs then use AMQP over WebSockets, so the proxy must allow `CONNECT` to the namespace on port 443.
+- A refused proxy password fails the task at once with a message naming `proxy.username` and `proxy.password`.
+
 ## Tasks
 
 Tasks span the most commonly used Azure services. The `storage.blob` and `storage.adls` packages cover uploads, downloads, copies, deletions, and file-arrival triggers for Blob Storage and ADLS Gen2. For messaging, `eventhubs` and `servicebus` each offer produce, consume, a polling `Trigger`, and a `RealtimeTrigger` — use `Trigger` for batch processing on a schedule and `RealtimeTrigger` for per-message executions.

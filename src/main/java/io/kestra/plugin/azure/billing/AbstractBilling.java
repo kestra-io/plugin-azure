@@ -101,6 +101,6 @@ public abstract class AbstractBilling extends AbstractAzureIdentityConnection {
         if (token == null) {
             throw new IllegalStateException("Failed to acquire an Azure access token for " + MANAGEMENT_SCOPE);
         }
-        return new BillingApi(runContext, token.getToken());
+        return new BillingApi(runContext, token.getToken(), this.proxy);
     }
 }

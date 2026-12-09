@@ -17,6 +17,10 @@ import com.azure.identity.ClientSecretCredentialBuilder;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.HttpResponse;
@@ -131,30 +135,43 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> pemCertificate;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     public TokenCredential credentials(RunContext runContext) throws IllegalVariableEvaluationException {
         var rTenantId = runContext.render(this.tenantId).as(String.class).orElse(null);
         var rClientId = runContext.render(this.clientId).as(String.class).orElse(null);
         var rClientSecret = runContext.render(this.clientSecret).as(String.class).orElse(null);
         var rPemCert = runContext.render(this.pemCertificate).as(String.class).orElse(null);
 
+        var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
+
         if (StringUtils.isNotBlank(rClientSecret)) {
             runContext.logger().debug("Azure DevOps authentication using Client Secret Credentials");
-            return new ClientSecretCredentialBuilder()
+            var secretBuilder = new ClientSecretCredentialBuilder()
                 .tenantId(rTenantId)
                 .clientId(rClientId)
-                .clientSecret(rClientSecret)
-                .build();
+                .clientSecret(rClientSecret);
+            httpClient.ifPresent(secretBuilder::httpClient);
+            return secretBuilder.build();
         }
         if (StringUtils.isNotBlank(rPemCert)) {
             runContext.logger().debug("Azure DevOps authentication using Client Certificate Credentials");
-            return new ClientCertificateCredentialBuilder()
+            var certificateBuilder = new ClientCertificateCredentialBuilder()
                 .tenantId(rTenantId)
                 .clientId(rClientId)
-                .pemCertificate(new ByteArrayInputStream(rPemCert.getBytes(StandardCharsets.UTF_8)))
-                .build();
+                .pemCertificate(new ByteArrayInputStream(rPemCert.getBytes(StandardCharsets.UTF_8)));
+            httpClient.ifPresent(certificateBuilder::httpClient);
+            return certificateBuilder.build();
         }
         runContext.logger().debug("Azure DevOps authentication using Default Azure Credentials");
         var builder = new DefaultAzureCredentialBuilder();
+        httpClient.ifPresent(builder::httpClient);
         if (rTenantId != null) {
             builder.tenantId(rTenantId);
         }
@@ -223,7 +240,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
             builder.body(HttpRequest.JsonRequestBody.builder().content(body).build());
         }
 
-        try (HttpClient client = HttpClient.builder().runContext(runContext).build()) {
+        try (HttpClient client = HttpClient.builder().runContext(runContext).configuration(HttpConfiguration.builder().proxy(this.proxy).build()).build()) {
             return client.request(builder.build(), String.class);
         } catch (HttpClientResponseException e) {
             int statusCode = e.getResponse() != null ? e.getResponse().getStatus().getCode() : -1;

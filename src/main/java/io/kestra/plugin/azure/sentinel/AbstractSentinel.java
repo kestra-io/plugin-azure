@@ -117,7 +117,7 @@ public abstract class AbstractSentinel extends AbstractAzureIdentityConnection {
         if (body != null) {
             request.body(HttpRequest.JsonRequestBody.builder().content(body).build());
         }
-        try (var client = HttpClient.builder().runContext(context).configuration(HttpConfiguration.builder().followRedirects(Property.ofValue(false)).build()).build()) {
+        try (var client = HttpClient.builder().runContext(context).configuration(HttpConfiguration.builder().followRedirects(Property.ofValue(false)).proxy(this.proxy).build()).build()) {
             HttpResponse<Map<String, Object>> response = client.request(request.build());
             if (response.getBody() == null) {
                 throw new IllegalStateException("Azure Sentinel returned an empty response");

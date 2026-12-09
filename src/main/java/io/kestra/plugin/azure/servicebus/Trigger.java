@@ -6,6 +6,8 @@ import java.util.Optional;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
 import com.azure.messaging.servicebus.models.SubQueue;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -105,6 +107,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "advanced")
     private Property<String> pemCertificate;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.AMQP_PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
+
     @Schema(description = MAX_MESSAGES_DESCRIPTION)
     @PluginProperty(group = "execution")
     protected Property<Integer> maxMessages;
@@ -135,6 +145,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .maxMessages(maxMessages)
             .maxReceiveDuration(maxReceiveDuration)
             .serdeType(serdeType)
+            .proxy(proxy)
             .build();
 
         Consume.Output run = consume.run(runContext);

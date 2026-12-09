@@ -150,10 +150,11 @@ public class RunAgent extends AbstractAiFoundryTask implements RunnableTask<RunA
 
         TokenCredential token = this.getTokenCredential(runContext);
 
-        PersistentAgentsClient agentsClient = new AIProjectClientBuilder()
+        var clientBuilder = new AIProjectClientBuilder()
             .endpoint(this.getEndpoint(runContext))
-            .credential(token)
-            .buildPersistentAgentsClient();
+            .credential(token);
+        proxyHttpClient(runContext).ifPresent(clientBuilder::httpClient);
+        PersistentAgentsClient agentsClient = clientBuilder.buildPersistentAgentsClient();
 
         ThreadsClient threadsClient = agentsClient.getThreadsClient();
         MessagesClient messagesClient = agentsClient.getMessagesClient();

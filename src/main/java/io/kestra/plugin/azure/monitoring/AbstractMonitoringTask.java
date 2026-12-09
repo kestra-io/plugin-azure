@@ -53,20 +53,22 @@ public abstract class AbstractMonitoringTask extends AbstractAzureIdentityConnec
             return baseCredential.getToken(requestContext);
         };
 
-        return new MetricsClientBuilder()
+        var builder = new MetricsClientBuilder()
             .credential(scopedCredential)
             .endpoint(runContext.render(endpoint).as(String.class).orElseThrow())
-            .serviceVersion(MetricsServiceVersion.getLatest())
-            .buildClient();
+            .serviceVersion(MetricsServiceVersion.getLatest());
+        proxyHttpClient(runContext).ifPresent(builder::httpClient);
+        return builder.buildClient();
     }
 
     /** Overridable so tests can swap the client, the SDK exposes no base URL seam of its own. */
     protected LogsIngestionClient ingestionClient(RunContext runContext) throws IllegalVariableEvaluationException {
         // the SDK sets the monitor.azure.com ingestion audience itself, so no scope wrapper is needed here
-        return new LogsIngestionClientBuilder()
+        var builder = new LogsIngestionClientBuilder()
             .credential(this.credentials(runContext))
-            .endpoint(runContext.render(endpoint).as(String.class).orElseThrow())
-            .buildClient();
+            .endpoint(runContext.render(endpoint).as(String.class).orElseThrow());
+        proxyHttpClient(runContext).ifPresent(builder::httpClient);
+        return builder.buildClient();
     }
 
     /**
@@ -91,7 +93,7 @@ public abstract class AbstractMonitoringTask extends AbstractAzureIdentityConnec
             .addHeader("Content-Type", "application/json")
             .body(HttpRequest.JsonRequestBody.builder().content(body).build());
 
-        try (HttpClient client = HttpClient.builder().runContext(runContext).configuration(HttpConfiguration.builder().build()).build()) {
+        try (HttpClient client = HttpClient.builder().runContext(runContext).configuration(HttpConfiguration.builder().proxy(this.proxy).build()).build()) {
             return client.request(builder.build());
         } catch (IOException | HttpClientException e) {
             throw new RuntimeException("Failed to post data to Azure Monitor ingestion API", e);

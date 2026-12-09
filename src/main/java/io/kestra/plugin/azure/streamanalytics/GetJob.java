@@ -105,7 +105,11 @@ public class GetJob extends AbstractAzureIdentityConnection implements RunnableT
         throws IllegalVariableEvaluationException {
         String tenantId = runContext.render(this.tenantId).as(String.class).orElse(null);
         AzureProfile profile = new AzureProfile(tenantId, subscriptionId, AzureEnvironment.AZURE);
-        return StreamAnalyticsManager.authenticate(credentials(runContext), profile);
+        var credential = credentials(runContext);
+        var httpClient = proxyHttpClient(runContext);
+        return httpClient.isPresent() ?
+            StreamAnalyticsManager.configure().withHttpClient(httpClient.get()).authenticate(credential, profile) :
+            StreamAnalyticsManager.authenticate(credential, profile);
     }
 
     @Builder

@@ -94,10 +94,11 @@ public class CreateEvaluation extends AbstractAiFoundryTask implements RunnableT
         }
 
         TokenCredential token = this.getTokenCredential(runContext);
-        EvaluationsClient client = new AIProjectClientBuilder()
+        var clientBuilder = new AIProjectClientBuilder()
             .endpoint(this.getEndpoint(runContext))
-            .credential(token)
-            .buildEvaluationsClient();
+            .credential(token);
+        proxyHttpClient(runContext).ifPresent(clientBuilder::httpClient);
+        EvaluationsClient client = clientBuilder.buildEvaluationsClient();
 
         String datasetIdRendered = runContext.render(this.datasetId)
             .as(String.class)

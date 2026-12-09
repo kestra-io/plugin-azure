@@ -44,7 +44,12 @@ public abstract class AbstractMachineLearningTask extends AbstractAzureIdentityC
     protected Property<String> workspaceName;
 
     protected MachineLearningManager machineLearningManager(RunContext runContext) throws IllegalVariableEvaluationException {
-        return MachineLearningManager.authenticate(credentials(runContext), profile(runContext));
+        var credential = credentials(runContext);
+        var profile = profile(runContext);
+        var httpClient = proxyHttpClient(runContext);
+        return httpClient.isPresent() ?
+            MachineLearningManager.configure().withHttpClient(httpClient.get()).authenticate(credential, profile) :
+            MachineLearningManager.authenticate(credential, profile);
     }
 
     protected AzureProfile profile(RunContext runContext) throws IllegalVariableEvaluationException {

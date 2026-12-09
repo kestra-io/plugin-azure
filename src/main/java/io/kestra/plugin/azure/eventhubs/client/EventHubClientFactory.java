@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 
 import com.azure.core.amqp.AmqpRetryMode;
 import com.azure.core.amqp.AmqpRetryOptions;
+import com.azure.core.amqp.AmqpTransportType;
+import com.azure.core.credential.TokenCredential;
 import com.azure.core.credential.AzureNamedKeyCredential;
 import com.azure.core.credential.AzureSasCredential;
 import com.azure.identity.DefaultAzureCredentialBuilder;
@@ -20,6 +22,9 @@ import com.azure.storage.blob.BlobContainerClientBuilder;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.plugin.azure.client.AzureClientConfig;
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.AzureProxyService.ResolvedProxy;
 import io.kestra.plugin.azure.eventhubs.config.BlobContainerClientConfig;
 import io.kestra.plugin.azure.eventhubs.config.EventHubClientConfig;
 import io.kestra.plugin.azure.eventhubs.config.EventHubConsumerConfig;
@@ -58,6 +63,9 @@ public class EventHubClientFactory {
         config.customEndpointAddress().ifPresent(builder::customEndpointAddress);
         fullyQualifiedNamespace(config).ifPresent(builder::fullyQualifiedNamespace);
 
+        var proxy = config.proxy();
+        proxy.ifPresent(p -> builder.proxyOptions(AzureProxies.amqpProxyOptions(p)).transportType(AmqpTransportType.AMQP_WEB_SOCKETS));
+
         Optional<String> connectionString = connectionString(config, "EventHubClient");
 
         if (connectionString.isPresent()) {
@@ -74,7 +82,7 @@ public class EventHubClientFactory {
             return builder.credential(azureSasCredential.get());
         }
 
-        return builder.credential(new DefaultAzureCredentialBuilder().build());
+        return builder.credential(defaultCredential(proxy));
     }
 
     /**
@@ -92,6 +100,9 @@ public class EventHubClientFactory {
         config.customEndpointAddress().ifPresent(builder::customEndpointAddress);
         fullyQualifiedNamespace(config).ifPresent(builder::fullyQualifiedNamespace);
 
+        var proxy = config.proxy();
+        proxy.ifPresent(p -> builder.proxyOptions(AzureProxies.amqpProxyOptions(p)).transportType(AmqpTransportType.AMQP_WEB_SOCKETS));
+
         Optional<String> connectionString = connectionString(config, "EventHubClient");
         if (connectionString.isPresent()) {
             return builder.connectionString(connectionString.get());
@@ -107,7 +118,13 @@ public class EventHubClientFactory {
             return builder.credential(azureSasCredential.get());
         }
 
-        return builder.credential(new DefaultAzureCredentialBuilder().build());
+        return builder.credential(defaultCredential(proxy));
+    }
+
+    private static TokenCredential defaultCredential(Optional<ResolvedProxy> proxy) {
+        var credentialBuilder = new DefaultAzureCredentialBuilder();
+        proxy.map(AzureProxyService::httpClient).ifPresent(credentialBuilder::httpClient);
+        return credentialBuilder.build();
     }
 
     private static AmqpRetryOptions getRetryOptions(EventHubClientConfig<?> config) throws IllegalVariableEvaluationException {
@@ -128,6 +145,9 @@ public class EventHubClientFactory {
         BlobContainerClientBuilder builder = new BlobContainerClientBuilder()
             .containerName(config.containerName());
 
+        var proxy = config.proxy();
+        proxy.map(AzureProxyService::httpClient).ifPresent(builder::httpClient);
+
         Optional<String> connectionString = connectionString(config, "BlobContainerClient");
         if (connectionString.isPresent()) {
             return builder.connectionString(connectionString.get())
@@ -146,7 +166,7 @@ public class EventHubClientFactory {
                 .buildAsyncClient();
         }
 
-        return builder.credential(new DefaultAzureCredentialBuilder().build()).buildAsyncClient();
+        return builder.credential(defaultCredential(proxy)).buildAsyncClient();
     }
 
     private Optional<String> connectionString(final AzureClientConfig<?> config,

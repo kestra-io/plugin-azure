@@ -1,5 +1,7 @@
 package io.kestra.plugin.azure.eventhubs;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
 
@@ -52,4 +54,12 @@ public abstract class AbstractEventHubTask extends Task implements EventHubClien
     @Schema(title = "Custom endpoint address", description = "Custom endpoint for Event Hubs (e.g., for private link); optional")
     @PluginProperty(group = "advanced")
     private Property<String> customEndpointAddress;
+
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.AMQP_PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
 }

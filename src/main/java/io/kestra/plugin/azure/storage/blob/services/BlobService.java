@@ -19,12 +19,14 @@ import com.azure.storage.blob.BlobServiceClientBuilder;
 import com.azure.storage.blob.models.BlobProperties;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.utils.FileUtils;
 import io.kestra.plugin.azure.shared.AbstractConnectionInterface;
 import io.kestra.plugin.azure.shared.AzureClientWithSasInterface;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.plugin.azure.shared.storage.blob.models.Blob;
 import io.kestra.plugin.azure.storage.blob.Copy;
 import io.kestra.plugin.azure.storage.blob.Delete;
@@ -197,8 +199,9 @@ public class BlobService {
         Property<String> sharedKeyAccountName,
         Property<String> sharedKeyAccountAccessKey,
         Property<String> sasToken,
+        ProxyConfiguration proxy,
         RunContext runContext) throws IllegalVariableEvaluationException {
-        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, runContext).buildClient();
+        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, proxy, runContext).buildClient();
     }
 
     public static com.azure.storage.blob.BlobServiceAsyncClient asyncClient(
@@ -207,8 +210,9 @@ public class BlobService {
         Property<String> sharedKeyAccountName,
         Property<String> sharedKeyAccountAccessKey,
         Property<String> sasToken,
+        ProxyConfiguration proxy,
         RunContext runContext) throws IllegalVariableEvaluationException {
-        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, runContext).buildAsyncClient();
+        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, proxy, runContext).buildAsyncClient();
     }
 
     private static BlobServiceClientBuilder clientBuilder(
@@ -217,8 +221,11 @@ public class BlobService {
         Property<String> sharedKeyAccountName,
         Property<String> sharedKeyAccountAccessKey,
         Property<String> sasToken,
+        ProxyConfiguration proxy,
         RunContext runContext) throws IllegalVariableEvaluationException {
         BlobServiceClientBuilder builder = new BlobServiceClientBuilder();
+        var httpClient = AzureProxyService.httpClient(runContext, proxy);
+        httpClient.ifPresent(builder::httpClient);
 
         String renderedEndpoint = endpoint != null ? runContext.render(endpoint).as(String.class).orElse(null) : null;
         String renderedConnectionString = connectionString != null ? runContext.render(connectionString).as(String.class).orElse(null) : null;
@@ -242,7 +249,9 @@ public class BlobService {
         } else if (renderedSasToken != null) {
             builder.sasToken(renderedSasToken);
         } else {
-            builder.credential(new DefaultAzureCredentialBuilder().build());
+            var credentialBuilder = new DefaultAzureCredentialBuilder();
+            httpClient.ifPresent(credentialBuilder::httpClient);
+            builder.credential(credentialBuilder.build());
         }
 
         return builder;

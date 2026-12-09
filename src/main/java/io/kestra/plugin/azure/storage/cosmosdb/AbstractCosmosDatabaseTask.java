@@ -12,7 +12,9 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Output;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AbstractAzureIdentityConnection;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -105,6 +107,12 @@ public abstract class AbstractCosmosDatabaseTask<T extends Output> extends Abstr
             cosmosClientBuilder.endpoint(rEndpoint);
             cosmosClientBuilder.credential(credentials(runContext));
             useGatewayModeForLocalEmulator(cosmosClientBuilder, rEndpoint);
+        }
+
+        var rProxy = AzureProxyService.resolve(runContext, this.proxy);
+        if (rProxy.isPresent()) {
+            runContext.logger().info("Cosmos DB direct mode is disabled: the client uses gateway mode to go through the proxy");
+            cosmosClientBuilder.gatewayMode(new GatewayConnectionConfig().setProxy(AzureProxies.cosmosGatewayProxy(rProxy.get())));
         }
 
         return cosmosClientBuilder.buildAsyncClient();

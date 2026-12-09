@@ -11,7 +11,6 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.shared.batch.AbstractBatch;
-import io.kestra.plugin.azure.shared.batch.BatchService;
 import io.kestra.plugin.azure.shared.batch.models.Pool;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -77,7 +76,7 @@ public class Resize extends AbstractBatch implements RunnableTask<Resize.Output>
 
     @Override
     public Output run(RunContext runContext) throws Exception {
-        BatchClient client = BatchService.client(this.endpoint, this.account, this.accessKey, runContext);
+        BatchClient client = this.batchClient(runContext);
 
         String poolId = runContext.render(this.poolId).as(String.class).orElseThrow();
 

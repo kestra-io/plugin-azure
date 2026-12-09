@@ -45,7 +45,7 @@ class BillingApiTest {
     }
 
     private BillingApi api() throws Exception {
-        return new BillingApi(runContextFactory.of(), "test-token") {
+        return new BillingApi(runContextFactory.of(), "test-token", null) {
             @Override
             void sleep(Duration delay) {
                 sleeps.add(delay);

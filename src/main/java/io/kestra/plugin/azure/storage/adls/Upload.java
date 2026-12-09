@@ -20,6 +20,7 @@ import com.azure.storage.file.datalake.DataLakeFileClient;
 import com.azure.storage.file.datalake.models.PathHttpHeaders;
 import com.azure.storage.file.datalake.options.FileParallelUploadOptions;
 
+import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
 import io.kestra.core.models.annotations.Plugin;
@@ -129,10 +130,11 @@ public class Upload extends AbstractDataLakeWithFile implements RunnableTask<Upl
                 String fileSystem = runContext.render(this.getFileSystem()).as(String.class).orElseThrow();
                 String connectionString = runContext.render(this.getConnectionString()).as(String.class).orElseThrow();
 
-                BlobServiceClient blobServiceClient = new BlobServiceClientBuilder()
+                var blobServiceClientBuilder = new BlobServiceClientBuilder()
                     .connectionString(connectionString)
-                    .endpoint(endpoint)
-                    .buildClient();
+                    .endpoint(endpoint);
+                AzureProxyService.httpClient(runContext, this.proxy).ifPresent(blobServiceClientBuilder::httpClient);
+                BlobServiceClient blobServiceClient = blobServiceClientBuilder.buildClient();
 
                 BlobContainerClient containerClient = blobServiceClient.getBlobContainerClient(fileSystem);
                 blobClient = containerClient.getBlobClient(filePath);

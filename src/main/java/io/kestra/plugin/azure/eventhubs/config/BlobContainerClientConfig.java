@@ -1,5 +1,8 @@
 package io.kestra.plugin.azure.eventhubs.config;
 
+import java.util.Optional;
+import io.kestra.plugin.azure.shared.AzureProxyService.ResolvedProxy;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.client.AzureClientConfig;
@@ -19,6 +22,10 @@ public class BlobContainerClientConfig extends AzureClientConfig<BlobContainerCl
     public BlobContainerClientConfig(final RunContext runContext,
         final BlobContainerClientInterface plugin) {
         super(runContext, plugin);
+    }
+
+    public Optional<ResolvedProxy> proxy() throws IllegalVariableEvaluationException {
+        return AzureProxyService.resolve(runContext, plugin.getProxy());
     }
 
     public String containerName() throws IllegalVariableEvaluationException {

@@ -70,10 +70,11 @@ public class GetDeployment extends AbstractAiFoundryTask implements RunnableTask
         }
 
         TokenCredential token = this.getTokenCredential(runContext);
-        DeploymentsClient client = new AIProjectClientBuilder()
+        var clientBuilder = new AIProjectClientBuilder()
             .endpoint(this.getEndpoint(runContext))
-            .credential(token)
-            .buildDeploymentsClient();
+            .credential(token);
+        proxyHttpClient(runContext).ifPresent(clientBuilder::httpClient);
+        DeploymentsClient client = clientBuilder.buildDeploymentsClient();
 
         String deploymentNameRendered = runContext.render(this.deploymentName)
             .as(String.class)

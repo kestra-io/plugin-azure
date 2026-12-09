@@ -40,6 +40,9 @@ import com.azure.resourcemanager.machinelearning.models.UriFolderJobOutput;
 import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.BlobContainerClientBuilder;
 
+import java.util.Optional;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
+import io.kestra.core.http.client.configurations.HttpConfiguration;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.client.HttpClient;
 import io.kestra.core.runners.RunContext;
@@ -402,7 +405,7 @@ final class MachineLearningService {
      * failure (missing scope, unreachable endpoint) is logged and yields an empty map rather than failing the task.
      */
     @SuppressWarnings("unchecked")
-    static Map<String, Double> mlflowMetrics(RunContext runContext, TokenCredential credential, MachineLearningManager manager, String resourceGroupName, String workspaceName,
+    static Map<String, Double> mlflowMetrics(RunContext runContext, ProxyConfiguration proxy, TokenCredential credential, MachineLearningManager manager, String resourceGroupName, String workspaceName,
         String jobName) {
         try {
             String mlflowTrackingUri = manager.workspaces().getByResourceGroup(resourceGroupName, workspaceName).mlFlowTrackingUri();
@@ -418,7 +421,7 @@ final class MachineLearningService {
             URI uri = URI.create(baseUrl + "/api/2.0/mlflow/runs/get?run_id=" + jobName);
             HttpRequest request = HttpRequest.of(uri, Map.of("Authorization", List.of("Bearer " + token)));
 
-            try (HttpClient httpClient = HttpClient.builder().runContext(runContext).build()) {
+            try (HttpClient httpClient = HttpClient.builder().runContext(runContext).configuration(HttpConfiguration.builder().proxy(proxy).build()).build()) {
                 Map<String, Object> body = httpClient.request(request, Map.class).getBody();
                 if (body == null) {
                     return Map.of();
@@ -601,12 +604,13 @@ final class MachineLearningService {
             .formatted(subscriptionId, resourceGroupName, workspaceName, shortForm.datastoreName(), shortForm.path());
     }
 
-    static BlobContainerClient blobContainerClient(TokenCredential credential, String accountName, String containerName) {
-        return new BlobContainerClientBuilder()
+    static BlobContainerClient blobContainerClient(TokenCredential credential, Optional<com.azure.core.http.HttpClient> httpClient, String accountName, String containerName) {
+        var builder = new BlobContainerClientBuilder()
             .endpoint("https://%s.blob.core.windows.net".formatted(accountName))
             .containerName(containerName)
-            .credential(credential)
-            .buildClient();
+            .credential(credential);
+        httpClient.ifPresent(builder::httpClient);
+        return builder.buildClient();
     }
 
     static Datastore defaultDatastore(MachineLearningManager manager, String resourceGroupName, String workspaceName) {
@@ -629,6 +633,7 @@ final class MachineLearningService {
         RunContext runContext,
         MachineLearningManager manager,
         TokenCredential credential,
+        Optional<com.azure.core.http.HttpClient> httpClient,
         String subscriptionId,
         String resourceGroupName,
         String workspaceName,
@@ -642,7 +647,7 @@ final class MachineLearningService {
             );
         }
 
-        BlobContainerClient container = blobContainerClient(credential, blobDatastore.accountName(), blobDatastore.containerName());
+        BlobContainerClient container = blobContainerClient(credential, httpClient, blobDatastore.accountName(), blobDatastore.containerName());
         try (InputStream inputStream = runContext.storage().getFile(internalStorageUri)) {
             container.getBlobClient(destinationPath).upload(inputStream, true);
         }
@@ -667,6 +672,7 @@ final class MachineLearningService {
         RunContext runContext,
         MachineLearningManager manager,
         TokenCredential credential,
+        Optional<com.azure.core.http.HttpClient> httpClient,
         String resourceGroupName,
         String workspaceName,
         String destinationPath) {
@@ -675,7 +681,7 @@ final class MachineLearningService {
             if (!(datastore.properties() instanceof AzureBlobDatastore blobDatastore)) {
                 return;
             }
-            blobContainerClient(credential, blobDatastore.accountName(), blobDatastore.containerName())
+            blobContainerClient(credential, httpClient, blobDatastore.accountName(), blobDatastore.containerName())
                 .getBlobClient(destinationPath)
                 .deleteIfExists();
         } catch (Exception e) {

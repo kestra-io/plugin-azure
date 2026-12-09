@@ -4,6 +4,8 @@ import com.azure.messaging.servicebus.*;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
 import com.azure.messaging.servicebus.models.SubQueue;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.conditions.ConditionContext;
@@ -103,6 +105,14 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
     @PluginProperty(group = "advanced")
     private Property<String> pemCertificate;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.AMQP_PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
+
     private static final ServiceBusReceiveMode DEFAULT_RECEIVE_MODE = ServiceBusReceiveMode.PEEK_LOCK;
 
     @Override
@@ -121,6 +131,7 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
             .pemCertificate(pemCertificate)
             .clientSecret(clientSecret)
             .tenantId(tenantId)
+            .proxy(proxy)
             .build();
 
         var client = consume.getServiceBusReceiverClientBuilder(runContext).disableAutoComplete().buildAsyncClient();

@@ -13,6 +13,8 @@ import com.azure.messaging.eventhubs.EventData;
 import com.azure.messaging.eventhubs.EventProcessorClient;
 import com.azure.messaging.eventhubs.models.PartitionContext;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -125,6 +127,14 @@ public class RealtimeTrigger extends AbstractTrigger implements EventHubConsumer
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> sasToken;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.AMQP_PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     @Builder.Default
     protected Property<Integer> clientMaxRetries = Property.ofValue(5);
 
@@ -196,6 +206,7 @@ public class RealtimeTrigger extends AbstractTrigger implements EventHubConsumer
             .namespace(namespace)
             .eventHubName(eventHubName)
             .customEndpointAddress(customEndpointAddress)
+            .proxy(proxy)
             .build();
         return Flux
             .from(publisher(task, conditionContext.getRunContext()))

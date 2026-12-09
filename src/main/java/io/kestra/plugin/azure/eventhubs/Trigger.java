@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -83,6 +85,14 @@ public class Trigger extends AbstractTrigger implements EventHubConsumerInterfac
 
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> sasToken;
+
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.AMQP_PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
 
     @Builder.Default
     protected Property<Integer> clientMaxRetries = Property.ofValue(5);

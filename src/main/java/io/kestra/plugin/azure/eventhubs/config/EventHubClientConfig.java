@@ -2,6 +2,8 @@ package io.kestra.plugin.azure.eventhubs.config;
 
 import java.util.Optional;
 
+import io.kestra.plugin.azure.shared.AzureProxyService.ResolvedProxy;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.client.AzureClientConfig;
@@ -37,6 +39,10 @@ public class EventHubClientConfig<T extends EventHubClientInterface> extends Azu
 
     public Optional<String> namespace() throws IllegalVariableEvaluationException {
         return getOptionalConfig(plugin::getNamespace);
+    }
+
+    public Optional<ResolvedProxy> proxy() throws IllegalVariableEvaluationException {
+        return AzureProxyService.resolve(runContext, plugin.getProxy());
     }
 
     public Optional<String> customEndpointAddress() throws IllegalVariableEvaluationException {

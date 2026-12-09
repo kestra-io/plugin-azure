@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -82,6 +84,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(secret = true, group = "connection")
     protected Property<String> pemCertificate;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     @Schema(title = "Subscription ID", description = "Azure subscription GUID that owns the Logic App workflow.")
     @NotNull
     @PluginProperty(group = "connection")
@@ -134,6 +144,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
             .pemCertificate(this.pemCertificate)
+            .proxy(this.proxy)
             .subscriptionId(this.subscriptionId)
             .resourceGroupName(this.resourceGroupName)
             .workflowName(this.workflowName)

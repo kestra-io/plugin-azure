@@ -5,6 +5,9 @@ import java.util.Optional;
 import com.azure.messaging.servicebus.ServiceBusClientBuilder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import com.azure.core.amqp.AmqpTransportType;
+import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
@@ -70,6 +73,11 @@ public abstract class AbstractServiceBusTask extends AbstractAzureIdentityConnec
             serviceBusClientBuilder.connectionString(rConnectionString.get());
         } else {
             serviceBusClientBuilder.credential(credentials(runContext));
+        }
+
+        var rProxy = AzureProxyService.resolve(runContext, this.proxy);
+        if (rProxy.isPresent()) {
+            serviceBusClientBuilder.proxyOptions(AzureProxies.amqpProxyOptions(rProxy.get())).transportType(AmqpTransportType.AMQP_WEB_SOCKETS);
         }
 
         return serviceBusClientBuilder;

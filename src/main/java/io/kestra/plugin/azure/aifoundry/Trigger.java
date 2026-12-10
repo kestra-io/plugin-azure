@@ -13,6 +13,7 @@ import com.azure.core.credential.TokenCredential;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.util.BinaryData;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -27,6 +28,8 @@ import io.kestra.core.models.triggers.TriggerContext;
 import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
@@ -103,6 +106,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection", secret = true)
     private Property<String> clientSecret;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
+
     @Builder.Default
     private final Duration interval = Duration.ofSeconds(60);
 
@@ -149,12 +160,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         String endpointStr = runContext.render(this.endpoint).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("endpoint is required"));
 
-        TokenCredential credential = AiFoundryCredentials.tokenCredential(runContext, tenantId, clientId, clientSecret);
+        var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
+        var credential = AiFoundryCredentials.tokenCredential(runContext, httpClient, tenantId, clientId, clientSecret);
 
-        EvaluationsClient evalClient = new AIProjectClientBuilder()
+        var evalClientBuilder = new AIProjectClientBuilder()
             .endpoint(endpointStr)
-            .credential(credential)
-            .buildEvaluationsClient();
+            .credential(credential);
+        httpClient.ifPresent(evalClientBuilder::httpClient);
+        var evalClient = evalClientBuilder.buildEvaluationsClient();
 
         List<EvaluationRecord> newEvaluations = new ArrayList<>();
         var previousState = readState(runContext, rStateKey, rStateTtl);

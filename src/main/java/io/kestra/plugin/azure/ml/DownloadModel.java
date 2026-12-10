@@ -104,7 +104,7 @@ public class DownloadModel extends AbstractMachineLearningTask implements Runnab
 
         String modelUri = MachineLearningService.requireModelUri(modelVersion, rModelName);
         BlobLocation location = resolveBlobLocation(manager, rResourceGroupName, rWorkspaceName, modelUri);
-        BlobContainerClient container = MachineLearningService.blobContainerClient(credentials(runContext), location.accountName(), location.containerName());
+        BlobContainerClient container = MachineLearningService.blobContainerClient(credentials(runContext), proxyHttpClient(runContext), location.accountName(), location.containerName());
 
         // Check for files under the folder prefix FIRST: a folder-based model can carry a zero-byte placeholder
         // blob named exactly after its own folder path (left behind by tools like Storage Explorer/azcopy), which

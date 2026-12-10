@@ -19,9 +19,11 @@ import com.azure.storage.file.datalake.models.PathItem;
 import com.azure.storage.file.datalake.models.PathProperties;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.utils.FileUtils;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.plugin.azure.storage.adls.models.AdlsFile;
 import io.kestra.plugin.azure.storage.services.ChecksumValidator;
 
@@ -73,8 +75,9 @@ public class DataLakeService {
         String sharedKeyAccountName,
         String sharedKeyAccountAccessKey,
         String sasToken,
+        ProxyConfiguration proxy,
         RunContext runContext) throws IllegalVariableEvaluationException {
-        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, runContext).buildClient();
+        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, proxy, runContext).buildClient();
     }
 
     public static com.azure.storage.file.datalake.DataLakeServiceAsyncClient asyncClient(
@@ -83,8 +86,9 @@ public class DataLakeService {
         String sharedKeyAccountName,
         String sharedKeyAccountAccessKey,
         String sasToken,
+        ProxyConfiguration proxy,
         RunContext runContext) throws IllegalVariableEvaluationException {
-        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, runContext).buildAsyncClient();
+        return clientBuilder(endpoint, connectionString, sharedKeyAccountName, sharedKeyAccountAccessKey, sasToken, proxy, runContext).buildAsyncClient();
     }
 
     private static DataLakeServiceClientBuilder clientBuilder(
@@ -93,8 +97,11 @@ public class DataLakeService {
         String sharedKeyAccountName,
         String sharedKeyAccountAccessKey,
         String sasToken,
+        ProxyConfiguration proxy,
         RunContext runContext) throws IllegalVariableEvaluationException {
         DataLakeServiceClientBuilder builder = new DataLakeServiceClientBuilder();
+        var httpClient = AzureProxyService.httpClient(runContext, proxy);
+        httpClient.ifPresent(builder::httpClient);
 
         if (endpoint != null) {
             builder.endpoint(endpoint);
@@ -112,7 +119,9 @@ public class DataLakeService {
         } else if (sasToken != null) {
             builder.sasToken(sasToken);
         } else {
-            builder.credential(new DefaultAzureCredentialBuilder().build());
+            var credentialBuilder = new DefaultAzureCredentialBuilder();
+            httpClient.ifPresent(credentialBuilder::httpClient);
+            builder.credential(credentialBuilder.build());
         }
 
         return builder;

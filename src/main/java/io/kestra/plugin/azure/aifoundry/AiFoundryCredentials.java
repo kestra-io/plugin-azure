@@ -1,12 +1,16 @@
 package io.kestra.plugin.azure.aifoundry;
 
+import java.util.Optional;
+
 import com.azure.core.credential.TokenCredential;
+import com.azure.core.http.HttpClient;
 import com.azure.identity.ClientSecretCredentialBuilder;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 
 final class AiFoundryCredentials {
     private AiFoundryCredentials() {
@@ -14,6 +18,7 @@ final class AiFoundryCredentials {
 
     static TokenCredential tokenCredential(
         RunContext runContext,
+        Optional<HttpClient> httpClient,
         Property<String> tenantId,
         Property<String> clientId,
         Property<String> clientSecret) throws IllegalVariableEvaluationException {
@@ -32,14 +37,17 @@ final class AiFoundryCredentials {
                 );
             }
 
-            return new ClientSecretCredentialBuilder()
+            var secretBuilder = new ClientSecretCredentialBuilder()
                 .tenantId(renderedTenantId)
                 .clientId(renderedClientId)
-                .clientSecret(renderedClientSecret)
-                .build();
+                .clientSecret(renderedClientSecret);
+            httpClient.ifPresent(client -> secretBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
+            return secretBuilder.build();
         }
 
-        return new DefaultAzureCredentialBuilder().build();
+        var defaultBuilder = new DefaultAzureCredentialBuilder();
+        httpClient.ifPresent(defaultBuilder::httpClient);
+        return defaultBuilder.build();
     }
 
     private static String render(RunContext runContext, Property<String> property)

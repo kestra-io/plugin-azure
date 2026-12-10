@@ -95,6 +95,8 @@ public class ChatCompletion extends AbstractAiFoundryTask implements RunnableTas
         ChatCompletionsClientBuilder builder = new ChatCompletionsClientBuilder()
             .endpoint(this.getEndpoint(runContext));
 
+        proxyHttpClient(runContext).ifPresent(builder::httpClient);
+
         KeyCredential key = this.getKeyCredential(runContext);
         if (key != null) {
             builder.credential(key);

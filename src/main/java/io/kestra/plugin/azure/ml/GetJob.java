@@ -87,6 +87,7 @@ public class GetJob extends AbstractMachineLearningTask implements RunnableTask<
 
         Map<String, Double> metrics = MachineLearningService.mlflowMetrics(
             runContext,
+            this.proxy,
             credentials(runContext),
             manager,
             rResourceGroupName,

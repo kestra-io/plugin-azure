@@ -16,6 +16,7 @@ import com.azure.storage.file.datalake.models.ListPathsOptions;
 import com.azure.storage.file.datalake.models.PathItem;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -24,6 +25,7 @@ import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.*;
 import io.kestra.core.utils.FileUtils;
+import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AbstractConnectionInterface;
 import io.kestra.plugin.azure.shared.AzureClientWithSasInterface;
 import io.kestra.plugin.azure.storage.adls.models.AdlsFile;
@@ -99,6 +101,14 @@ public class Trigger extends AbstractTrigger
 
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> sasToken;
+
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
 
     @Schema(title = "The ADLS file system (container) to monitor")
     private Property<String> fileSystem;
@@ -213,6 +223,7 @@ public class Trigger extends AbstractTrigger
             runContext.render(this.sharedKeyAccountName).as(String.class).orElse(null),
             runContext.render(this.sharedKeyAccountAccessKey).as(String.class).orElse(null),
             runContext.render(this.sasToken).as(String.class).orElse(null),
+            this.proxy,
             runContext
         );
         var fileSystemAsyncClient = dataLakeServiceAsyncClient.getFileSystemAsyncClient(runContext.render(fileSystem).as(String.class).orElseThrow());
@@ -232,6 +243,7 @@ public class Trigger extends AbstractTrigger
             runContext.render(this.sharedKeyAccountName).as(String.class).orElse(null),
             runContext.render(this.sharedKeyAccountAccessKey).as(String.class).orElse(null),
             runContext.render(this.sasToken).as(String.class).orElse(null),
+            this.proxy,
             runContext
         );
         var syncFsClient = syncClient.getFileSystemClient(runContext.render(fileSystem).as(String.class).orElseThrow());
@@ -366,6 +378,7 @@ public class Trigger extends AbstractTrigger
                         .sharedKeyAccountName(this.sharedKeyAccountName)
                         .sharedKeyAccountAccessKey(this.sharedKeyAccountAccessKey)
                         .sasToken(this.sasToken)
+                        .proxy(this.proxy)
                         .fileSystem(this.fileSystem)
                         .filePath(Property.ofValue(adlsFile.getName()))
                         .build();

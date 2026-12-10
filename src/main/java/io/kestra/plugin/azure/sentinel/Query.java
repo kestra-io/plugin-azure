@@ -188,6 +188,8 @@ public class Query extends AbstractAzureIdentityConnection implements RunnableTa
             .addPolicy(columnMetadataPolicy());
         if (httpClient != null) {
             builder.httpClient(httpClient);
+        } else {
+            proxyHttpClient(runContext).ifPresent(builder::httpClient);
         }
         var client = builder.buildClient();
         var result = client.queryWorkspaceWithResponse(

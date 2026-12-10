@@ -101,7 +101,7 @@ public class AbstractTest extends BaseTest {
         if (connectionString == null || connectionString.isBlank()) {
             return;
         }
-        DataLakeServiceClient client = DataLakeService.client(adlsEndpoint, connectionString, null, null, null, runContextFactory.of());
+        DataLakeServiceClient client = DataLakeService.client(adlsEndpoint, connectionString, null, null, null, null, runContextFactory.of());
 
         for (String dirName : directoryToClean) {
             DataLakeDirectoryClient directoryClient = client.getFileSystemClient(fileSystem).getDirectoryClient(dirName);

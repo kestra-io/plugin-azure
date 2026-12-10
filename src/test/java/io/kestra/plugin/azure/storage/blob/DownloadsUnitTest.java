@@ -174,7 +174,7 @@ class DownloadsUnitTest {
                 .build();
 
             var targets = BlobService.moveTargets(blobs, ActionInterface.Action.MOVE, moveTo, runContext, Property.ofValue("inbound"));
-            BlobService.archive(blobs, ActionInterface.Action.MOVE, moveTo, targets, runContext, connection, connection);
+            BlobService.archive(blobs, ActionInterface.Action.MOVE, moveTo, targets, runContext, connection, connection, null);
 
             wireMock.verify(1, putRequestedFor(urlPathEqualTo("/devstoreaccount1/custom-archive/archive%2Fa%2Fx.csv")));
             wireMock.verify(1, putRequestedFor(urlPathEqualTo("/devstoreaccount1/custom-archive/archive%2Fb%2Fx.csv")));

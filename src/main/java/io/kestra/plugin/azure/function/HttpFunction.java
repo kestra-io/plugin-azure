@@ -14,6 +14,7 @@ import io.kestra.core.http.HttpResponse;
 import io.kestra.core.http.client.HttpClient;
 import io.kestra.core.http.client.HttpClientException;
 import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.http.client.configurations.TimeoutConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
@@ -22,6 +23,7 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.client.AzureProxies;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -82,6 +84,14 @@ public class HttpFunction extends Task implements RunnableTask<HttpFunction.Outp
     @PluginProperty(dynamic = true, group = "execution")
     protected Property<Duration> maxDuration = Property.ofValue(Duration.ofMinutes(60));
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     @Override
     public HttpFunction.Output run(RunContext runContext) throws Exception {
         String rUrl = runContext.render(url).as(String.class).orElseThrow();
@@ -94,6 +104,7 @@ public class HttpFunction extends Task implements RunnableTask<HttpFunction.Outp
                 .runContext(runContext)
                 .configuration(
                     HttpConfiguration.builder()
+                        .proxy(this.proxy)
                         .timeout(
                             TimeoutConfiguration.builder()
                                 .readIdleTimeout(Property.ofValue(timeout))
@@ -116,7 +127,7 @@ public class HttpFunction extends Task implements RunnableTask<HttpFunction.Outp
                 );
             }
 
-            HttpResponse<String> response = client.request(requestBuilder.build());
+            HttpResponse<String> response = client.request(requestBuilder.build(), String.class);
             String body = response.getBody() != null ? response.getBody() : "";
 
             try {

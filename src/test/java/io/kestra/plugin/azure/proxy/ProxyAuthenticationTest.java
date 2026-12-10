@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @KestraTest
-class ProxyAuthenticationTest {
+public class ProxyAuthenticationTest {
     @Inject
     RunContextFactory runContextFactory;
 
@@ -113,7 +113,7 @@ class ProxyAuthenticationTest {
             .build();
     }
 
-    static void assertProxyAuthenticationFailure(Throwable error, FakeProxy proxy) {
+    public static void assertProxyAuthenticationFailure(Throwable error, FakeProxy proxy) {
         var expected = "Proxy authentication failed (407) at 127.0.0.1:" + proxy.port() + ": check proxy.username and proxy.password";
         var messages = new ArrayList<String>();
         for (var cause = error; cause != null; cause = cause.getCause()) {

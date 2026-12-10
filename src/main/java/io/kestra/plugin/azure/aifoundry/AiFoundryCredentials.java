@@ -10,6 +10,7 @@ import com.azure.identity.DefaultAzureCredentialBuilder;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 
 final class AiFoundryCredentials {
     private AiFoundryCredentials() {
@@ -40,7 +41,7 @@ final class AiFoundryCredentials {
                 .tenantId(renderedTenantId)
                 .clientId(renderedClientId)
                 .clientSecret(renderedClientSecret);
-            httpClient.ifPresent(secretBuilder::httpClient);
+            httpClient.ifPresent(client -> secretBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
             return secretBuilder.build();
         }
 

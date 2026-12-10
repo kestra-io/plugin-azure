@@ -157,7 +157,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
                 .tenantId(rTenantId)
                 .clientId(rClientId)
                 .clientSecret(rClientSecret);
-            httpClient.ifPresent(secretBuilder::httpClient);
+            httpClient.ifPresent(client -> secretBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
             return secretBuilder.build();
         }
         if (StringUtils.isNotBlank(rPemCert)) {
@@ -166,7 +166,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
                 .tenantId(rTenantId)
                 .clientId(rClientId)
                 .pemCertificate(new ByteArrayInputStream(rPemCert.getBytes(StandardCharsets.UTF_8)));
-            httpClient.ifPresent(certificateBuilder::httpClient);
+            httpClient.ifPresent(client -> certificateBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
             return certificateBuilder.build();
         }
         runContext.logger().debug("Azure DevOps authentication using Default Azure Credentials");

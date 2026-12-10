@@ -32,7 +32,7 @@ class TriggerTest extends BaseServiceBusTest {
             .id(TriggerTest.class.getSimpleName())
             .type(TriggerTest.class.getSimpleName())
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(30)))
             .maxMessages(Property.ofValue(1))
@@ -70,7 +70,7 @@ class TriggerTest extends BaseServiceBusTest {
             .id(TriggerTest.class.getSimpleName())
             .type(TriggerTest.class.getSimpleName())
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(30)))
             .maxMessages(Property.ofValue(1))
@@ -103,7 +103,7 @@ class TriggerTest extends BaseServiceBusTest {
             .id(TriggerTest.class.getSimpleName())
             .type(TriggerTest.class.getSimpleName())
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(1)))
             .build();
@@ -131,7 +131,7 @@ class TriggerTest extends BaseServiceBusTest {
             .type(TriggerTest.class.getSimpleName())
             .topicName(Property.ofValue(topicName))
             .queueName(Property.ofValue(queueName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(1)))
             .build();
 
@@ -160,7 +160,7 @@ class TriggerTest extends BaseServiceBusTest {
         Trigger trigger = Trigger.builder()
             .id(TriggerTest.class.getSimpleName())
             .type(TriggerTest.class.getSimpleName())
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(1)))
             .build();
 

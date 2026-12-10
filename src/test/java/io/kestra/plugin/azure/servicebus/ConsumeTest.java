@@ -26,7 +26,7 @@ class ConsumeTest extends BaseServiceBusTest {
         );
         Consume consume = Consume.builder()
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(30)))
             .maxMessages(Property.ofValue(1))
@@ -53,7 +53,7 @@ class ConsumeTest extends BaseServiceBusTest {
         );
         Consume consume = Consume.builder()
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .serdeType(Property.ofValue(SerdeType.JSON))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(30)))
@@ -77,7 +77,7 @@ class ConsumeTest extends BaseServiceBusTest {
         String subscriptionName = this.createSubscription(topicName, IdUtils.create());
         Consume consume = Consume.builder()
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(1)))
             .serdeType(Property.ofValue(SerdeType.JSON))
@@ -100,7 +100,7 @@ class ConsumeTest extends BaseServiceBusTest {
         String subscriptionName = this.createSubscription(topicName, IdUtils.create());
 
         Consume consume = Consume.builder()
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .topicName(Property.ofValue(topicName))
             .subscriptionName(Property.ofValue(subscriptionName))
             .subscriptionName(Property.ofValue(subscriptionName))
@@ -139,7 +139,7 @@ class ConsumeTest extends BaseServiceBusTest {
         );
         Consume consume = Consume.builder()
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .serdeType(Property.ofValue(SerdeType.JSON))
             .maxMessages(Property.ofValue(1))
@@ -162,7 +162,7 @@ class ConsumeTest extends BaseServiceBusTest {
         Consume consume = Consume.builder()
             .topicName(Property.ofValue(topicName))
             .queueName(Property.ofValue(queueName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(1)))
             .build();
         //endregion
@@ -185,7 +185,7 @@ class ConsumeTest extends BaseServiceBusTest {
     void shouldThrowErrorWhenNeitherTopicAndQueueAreProvided() {
         //region GIVEN
         Consume consume = Consume.builder()
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .maxReceiveDuration(Property.ofValue(Duration.ofSeconds(1)))
             .build();
         //endregion

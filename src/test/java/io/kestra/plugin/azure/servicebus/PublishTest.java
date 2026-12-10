@@ -20,7 +20,7 @@ class PublishTest extends BaseServiceBusTest {
         Publish publish = Publish.builder()
             .from(Property.ofValue(messages))
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
         //endregion
 
@@ -40,7 +40,7 @@ class PublishTest extends BaseServiceBusTest {
         Publish publish = Publish.builder()
             .from(Property.ofValue(messages))
             .queueName(Property.ofValue(queueName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
         //endregion
 
@@ -60,7 +60,7 @@ class PublishTest extends BaseServiceBusTest {
         Publish publish = Publish.builder()
             .from(Property.ofValue(List.of(singleMessage, singleMessage)))
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
         //endregion
 
@@ -80,7 +80,7 @@ class PublishTest extends BaseServiceBusTest {
         Publish publish = Publish.builder()
             .from(Property.ofValue("{\"body\":\"messageBody\"}"))
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
         //endregion
 
@@ -100,7 +100,7 @@ class PublishTest extends BaseServiceBusTest {
             .from(Property.ofValue(messages))
             .topicName(Property.ofValue(topicName))
             .queueName(Property.ofValue(queueName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
         //endregion
 
@@ -123,7 +123,7 @@ class PublishTest extends BaseServiceBusTest {
         //region GIVEN
         Publish publish = Publish.builder()
             .from(Property.ofValue(messages))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
         //endregion
 

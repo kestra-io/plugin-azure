@@ -35,6 +35,10 @@ public abstract class AbstractServiceBusTask extends AbstractAzureIdentityConnec
     @PluginProperty(secret = true, group = "connection")
     protected Property<String> connectionString;
 
+    @Schema(description = FULLY_QUALIFIED_NAMESPACE_DESCRIPTION)
+    @PluginProperty(group = "connection")
+    protected Property<String> fullyQualifiedNamespace;
+
     @Schema(description = SUBSCRIPTION_NAME_DESCRIPTION)
     @PluginProperty(group = "advanced")
     protected Property<String> subscriptionName;
@@ -60,6 +64,10 @@ public abstract class AbstractServiceBusTask extends AbstractAzureIdentityConnec
     public static final String CONNECTION_STRING_DESCRIPTION = """
         Connection string for the Service Bus namespace or entity; overrides client credential authentication
         """;
+    public static final String FULLY_QUALIFIED_NAMESPACE_DESCRIPTION = """
+        Fully qualified Service Bus namespace, such as my-namespace.servicebus.windows.net; required when authenticating with client credentials instead of a connection string
+        """;
+
     public static final String SUBSCRIPTION_NAME_DESCRIPTION = "Subscription name when connecting to a topic";
 
     public static final String SERDE_TYPE_DESCRIPTION = "Serializer/deserializer for the message body; defaults to STRING";
@@ -69,7 +77,9 @@ public abstract class AbstractServiceBusTask extends AbstractAzureIdentityConnec
         if (rConnectionString.isPresent()) {
             serviceBusClientBuilder.connectionString(rConnectionString.get());
         } else {
-            serviceBusClientBuilder.credential(credentials(runContext));
+            String rNamespace = runContext.render(this.fullyQualifiedNamespace).as(String.class)
+                .orElseThrow(() -> new IllegalArgumentException("Set connectionString or fullyQualifiedNamespace to connect to Service Bus."));
+            serviceBusClientBuilder.credential(rNamespace, credentials(runContext));
         }
 
         return serviceBusClientBuilder;

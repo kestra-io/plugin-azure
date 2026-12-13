@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import com.azure.core.http.HttpHeaders;
 import com.azure.core.http.rest.PagedFlux;
@@ -39,9 +40,46 @@ class TriggerMaxFilesTest {
     @Inject
     private RunContextFactory runContextFactory;
 
+    private final List<BlobItem> listed = new ArrayList<>();
+
     @Test
-    void shouldFireBlobsBeyondMaxFilesOnLaterPollsWhenActionIsNone() throws Exception {
-        var listed = new ArrayList<>(List.of(blobItem("a.csv"), blobItem("b.csv"), blobItem("c.csv")));
+    void shouldFireOneBlobPerPollWhenMaxFilesIsOneAndActionIsNone() throws Exception {
+        listed.addAll(List.of(blobItem("a.csv", "1"), blobItem("b.csv", "1"), blobItem("c.csv", "1")));
+
+        try (var ignored = mockBlobService()) {
+            var trigger = trigger();
+            var context = TestsUtils.mockTrigger(runContextFactory, trigger);
+
+            assertThat(fired(trigger, context)).containsExactly("a.csv:CREATE");
+            assertThat(fired(trigger, context)).containsExactly("b.csv:CREATE");
+            assertThat(fired(trigger, context)).containsExactly("c.csv:CREATE");
+            assertThat(fired(trigger, context)).isEmpty();
+
+            listed.add(blobItem("d.csv", "1"));
+            assertThat(fired(trigger, context)).containsExactly("d.csv:CREATE");
+        }
+    }
+
+    @Test
+    void shouldFireUpdatesBeyondMaxFilesOnLaterPolls() throws Exception {
+        listed.addAll(List.of(blobItem("a.csv", "1"), blobItem("b.csv", "1")));
+
+        try (var ignored = mockBlobService()) {
+            var trigger = trigger();
+            var context = TestsUtils.mockTrigger(runContextFactory, trigger);
+            fired(trigger, context);
+            fired(trigger, context);
+
+            listed.clear();
+            listed.addAll(List.of(blobItem("a.csv", "2"), blobItem("b.csv", "2")));
+
+            assertThat(fired(trigger, context)).containsExactly("a.csv:UPDATE");
+            assertThat(fired(trigger, context)).containsExactly("b.csv:UPDATE");
+            assertThat(fired(trigger, context)).isEmpty();
+        }
+    }
+
+    private MockedStatic<BlobService> mockBlobService() {
         var asyncClient = mock(BlobServiceAsyncClient.class);
         var containerClient = mock(BlobContainerAsyncClient.class);
         var blobClient = mock(BlobAsyncClient.class);
@@ -52,43 +90,39 @@ class TriggerMaxFilesTest {
         when(containerClient.getBlobAsyncClient(anyString())).thenReturn(blobClient);
         when(blobClient.downloadToFile(anyString(), eq(true))).thenReturn(Mono.just(props));
 
-        try (var mocked = mockStatic(BlobService.class)) {
-            mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
-            var trigger = Trigger.builder()
-                .id("blob-" + IdUtils.create())
-                .type(Trigger.class.getName())
-                .connectionString(Property.ofValue("DefaultEndpointsProtocol=https;AccountName=dummy;AccountKey=dummy;EndpointSuffix=core.windows.net"))
-                .container(Property.ofValue("container"))
-                .action(Property.ofValue(ActionInterface.Action.NONE))
-                .maxFiles(Property.ofValue(2))
-                .interval(Duration.ofSeconds(10))
-                .build();
-            var context = TestsUtils.mockTrigger(runContextFactory, trigger);
+        var mocked = mockStatic(BlobService.class);
+        mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
+        return mocked;
+    }
 
-            assertThat(firedBlobNames(trigger, context)).containsExactly("a.csv", "b.csv");
-            assertThat(firedBlobNames(trigger, context)).containsExactly("c.csv");
-
-            listed.add(blobItem("d.csv"));
-            assertThat(firedBlobNames(trigger, context)).containsExactly("d.csv");
-        }
+    private static Trigger trigger() {
+        return Trigger.builder()
+            .id("blob-" + IdUtils.create())
+            .type(Trigger.class.getName())
+            .connectionString(Property.ofValue("DefaultEndpointsProtocol=https;AccountName=dummy;AccountKey=dummy;EndpointSuffix=core.windows.net"))
+            .container(Property.ofValue("container"))
+            .action(Property.ofValue(ActionInterface.Action.NONE))
+            .maxFiles(Property.ofValue(1))
+            .interval(Duration.ofSeconds(10))
+            .build();
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> firedBlobNames(Trigger trigger, Map.Entry<ConditionContext, TriggerState> context) throws Exception {
+    private static List<String> fired(Trigger trigger, Map.Entry<ConditionContext, TriggerState> context) throws Exception {
         var execution = trigger.evaluate(context.getKey(), context.getValue().context());
         if (execution.isEmpty()) {
             return List.of();
         }
         var blobs = (List<Map<String, Object>>) execution.get().getTrigger().getVariables().get("blobs");
-        return blobs.stream().map(blob -> (String) blob.get("name")).toList();
+        return blobs.stream().map(blob -> blob.get("name") + ":" + blob.get("changeType")).toList();
     }
 
-    private static BlobItem blobItem(String name) {
+    private static BlobItem blobItem(String name, String version) {
         return new BlobItem()
             .setName(name)
             .setProperties(new BlobItemProperties()
                 .setContentType("text/csv")
-                .setETag("etag-" + name)
+                .setETag(name + "-" + version)
                 .setLastModified(OffsetDateTime.parse("2026-12-01T00:00:00Z")));
     }
 

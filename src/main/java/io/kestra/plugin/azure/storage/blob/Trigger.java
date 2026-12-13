@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.LoggerFactory;
@@ -263,7 +264,8 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var asyncClient = BlobService.asyncClient(
             this.endpoint, this.connectionString, this.sharedKeyAccountName, this.sharedKeyAccountAccessKey, this.sasToken, runContext
         );
-        var containerAsyncClient = asyncClient.getBlobContainerAsyncClient(runContext.render(this.container).as(String.class).orElseThrow());
+        var rContainer = runContext.render(this.container).as(String.class).orElseThrow();
+        var containerAsyncClient = asyncClient.getBlobContainerAsyncClient(rContainer);
 
         var options = new ListBlobsOptions().setPrefix(runContext.render(this.prefix).as(String.class).orElse(null));
 
@@ -274,9 +276,11 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var renderedFilter = runContext.render(this.filter).as(Filter.class).orElse(Filter.FILES);
         var rMaxFiles = runContext.render(this.maxFiles).as(Integer.class).orElse(25);
 
+        var previousState = readState(runContext, rStateKey, rStateTtl);
         var listLatch = new CountDownLatch(1);
         var error = new AtomicReference<Throwable>();
         var list = new ArrayList<Blob>();
+        var toFireCount = new AtomicInteger();
 
         var listDisposable = flux
             .filter(item ->
@@ -291,6 +295,12 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
                 return true;
             })
             .map(item -> Blob.of(containerAsyncClient.getBlobContainerName(), item))
+            // Already seen blobs do not count toward maxFiles, otherwise they hide newer blobs when action is NONE.
+            .takeUntil(blob ->
+            {
+                var candidate = candidate(rContainer, blob);
+                return shouldFire(previousState.get(candidate.uri()), candidate.version(), rOn) && toFireCount.incrementAndGet() >= rMaxFiles;
+            })
             .subscribe(
                 list::add,
                 err ->
@@ -315,32 +325,19 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             return Optional.empty();
         }
 
-        var previousState = readState(runContext, rStateKey, rStateTtl);
+        if (toFireCount.get() >= rMaxFiles) {
+            runContext.logger().warn("Reached the maxFiles limit of {}. More blobs may remain and will be picked up on the next poll.", rMaxFiles);
+        }
+
         var rAction = runContext.render(this.action).as(ActionInterface.Action.class).orElse(null);
         var firing = new ArrayList<Map.Entry<Blob, ChangeType>>();
-        var deferred = 0;
 
         for (var blob : list) {
-            var uri = String.format("az://%s/%s", runContext.render(container).as(String.class).orElse(""), blob.getName());
-            var modifiedAt = Optional.ofNullable(blob.getLastModified()).map(OffsetDateTime::toInstant).orElse(Instant.now());
-            var version = Optional.ofNullable(blob.getETag()).orElse(String.valueOf(modifiedAt.toEpochMilli()));
-
-            // Left out of the state so that it fires on a later poll.
-            if (firing.size() >= rMaxFiles && shouldFire(previousState.get(uri), version, rOn)) {
-                deferred++;
-                continue;
-            }
-
-            var candidate = StatefulTriggerService.Entry.candidate(uri, version, modifiedAt);
-            var stateChange = computeAndUpdateState(previousState, candidate, rOn);
+            var stateChange = computeAndUpdateState(previousState, candidate(rContainer, blob), rOn);
 
             if (stateChange.fire()) {
                 firing.add(Map.entry(blob, stateChange.isNew() ? ChangeType.CREATE : ChangeType.UPDATE));
             }
-        }
-
-        if (deferred > 0) {
-            runContext.logger().warn("{} more blobs changed beyond the maxFiles limit of {} and will be picked up on the next poll.", deferred, rMaxFiles);
         }
 
         // Fail before any download or state write so a collision does not mark the blobs as seen.
@@ -417,6 +414,12 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         BlobService.archive(actionBlobs, rAction, this.moveTo, moveTargets, runContext, this, this);
         var output = Output.builder().blobs(toFire).build();
         return Optional.of(TriggerService.generateExecution(this, conditionContext, context, output));
+    }
+
+    private static StatefulTriggerService.Entry candidate(String container, Blob blob) {
+        var modifiedAt = Optional.ofNullable(blob.getLastModified()).map(OffsetDateTime::toInstant).orElse(Instant.now());
+        var version = Optional.ofNullable(blob.getETag()).orElse(String.valueOf(modifiedAt.toEpochMilli()));
+        return StatefulTriggerService.Entry.candidate("az://%s/%s".formatted(container, blob.getName()), version, modifiedAt);
     }
 
     @Builder

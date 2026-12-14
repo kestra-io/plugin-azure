@@ -48,4 +48,5 @@ jobs:
       skip-test: ${{ github.event.inputs.skip-test == 'true' }}
       kestra-version: ${{ github.event.inputs.kestra-version }}
       java-version: '25'
+      test-secrets: AZURE_APPLICATION
     secrets: inherit

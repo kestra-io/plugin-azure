@@ -12,25 +12,17 @@ import io.kestra.core.runners.RunContext;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
+import io.kestra.plugin.core.runner.Process;
 import io.kestra.plugin.scripts.exec.scripts.models.ScriptOutput;
 
-import io.micronaut.context.annotation.Value;
 import jakarta.inject.Inject;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
-import static org.hamcrest.core.AllOf.allOf;
 
-@KestraTest(environments = "sp")
+@KestraTest
 @EnabledIfEnvironmentVariable(named = "AZURE_CLIENT_ID", matches = ".+", disabledReason = "Needs Azure service principal credentials")
 public class AzCLITest {
-    @Value("${kestra.variables.globals.azure.sp.username}")
-    protected String username;
-    @Value("${kestra.variables.globals.azure.sp.secret}")
-    protected String secret;
-    @Value("${kestra.variables.globals.azure.sp.tenant}")
-    String tenant;
-
     @Inject
     private RunContextFactory runContextFactory;
 
@@ -66,38 +58,18 @@ public class AzCLITest {
         assertThat(runOutput.getVars().get("customEnv"), is(envValue));
         assertThat(execute.getLoginCommands(runContext), empty());
 
+        // Runs on the host to reuse its Azure CLI login, which a container would not see.
         execute = AzCLI.builder()
             .id(IdUtils.create())
             .type(AzCLI.class.getName())
-            .username(Property.ofExpression("{{ inputs.myUser }}"))
-            .password(Property.ofExpression("{{ inputs.myPassword }}"))
-            .tenant(Property.ofExpression("{{ inputs.myTenant }}"))
-            .servicePrincipal(Property.ofValue(true))
+            .taskRunner(Process.instance())
             .commands(Property.ofValue(List.of("az keyvault list")))
             .build();
 
-        runContext = TestsUtils.mockRunContext(
-            runContextFactory, execute, Map.of(
-                "myUser", username,
-                "myPassword", secret,
-                "myTenant", tenant
-            )
-        );
-        assertThat(
-            execute.getLoginCommands(runContext), allOf(
-                iterableWithSize(1),
-                hasItem(
-                    "az login -u " + username +
-                        " -p " + secret +
-                        " --tenant " + tenant +
-                        " --service-principal"
-                )
-            )
-        );
+        runContext = TestsUtils.mockRunContext(runContextFactory, execute, Map.of());
 
         runOutput = execute.run(runContext);
 
         assertThat(runOutput.getExitCode(), is(0));
-
     }
 }

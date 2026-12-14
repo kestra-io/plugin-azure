@@ -73,6 +73,10 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection", secret = true)
     private Property<String> connectionString;
 
+    @Schema(description = FULLY_QUALIFIED_NAMESPACE_DESCRIPTION)
+    @PluginProperty(group = "connection")
+    private Property<String> fullyQualifiedNamespace;
+
     @Schema(description = SUBSCRIPTION_NAME_DESCRIPTION)
     @PluginProperty(group = "advanced")
     private Property<String> subscriptionName;
@@ -135,6 +139,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .topicName(topicName)
             .queueName(queueName)
             .connectionString(connectionString)
+            .fullyQualifiedNamespace(fullyQualifiedNamespace)
             .subscriptionName(subscriptionName)
             .clientId(clientId)
             .clientSecret(clientSecret)

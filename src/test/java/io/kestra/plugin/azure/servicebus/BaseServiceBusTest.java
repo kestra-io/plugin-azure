@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.*;
 
+import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.azure.messaging.servicebus.administration.ServiceBusAdministrationClient;
 import com.azure.messaging.servicebus.administration.ServiceBusAdministrationClientBuilder;
 import com.azure.messaging.servicebus.administration.models.*;
@@ -27,15 +28,19 @@ public class BaseServiceBusTest {
     @Value("${kestra.variables.globals.azure.servicebus.topic-name}")
     protected String topicName;
 
-    @Value("${kestra.variables.globals.azure.servicebus.connection-string}")
-    protected String connectionString;
+    @Value("${kestra.variables.globals.azure.servicebus.namespace}")
+    protected String namespace;
 
     @BeforeEach
     void requireAzureCredentials() {
         Assumptions.assumeTrue(
-            connectionString != null && !connectionString.isBlank(),
-            "Azure credentials not configured, skipping integration test"
+            hasFederatedLogin(),
+            "No federated Azure login, skipping integration test"
         );
+    }
+
+    private static boolean hasFederatedLogin() {
+        return System.getenv("AZURE_FEDERATED_TOKEN_FILE") != null;
     }
 
     @Inject
@@ -52,12 +57,10 @@ public class BaseServiceBusTest {
 
     @AfterAll
     void tearDown() {
-        if (connectionString == null || connectionString.isBlank()) {
+        if (!hasFederatedLogin()) {
             return;
         }
-        ServiceBusAdministrationClient admin = new ServiceBusAdministrationClientBuilder()
-            .connectionString(connectionString)
-            .buildClient();
+        ServiceBusAdministrationClient admin = administrationClient();
         subscriptions.forEach(subscriptionName -> admin.deleteSubscription(topicName, subscriptionName));
     }
 
@@ -84,18 +87,22 @@ public class BaseServiceBusTest {
         Publish.builder()
             .from(Property.ofValue(messages))
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build()
             .run(runContextFactory.of());
 
         return subscriptionName;
     }
 
+    private ServiceBusAdministrationClient administrationClient() {
+        return new ServiceBusAdministrationClientBuilder()
+            .credential(namespace, new DefaultAzureCredentialBuilder().build())
+            .buildClient();
+    }
+
     protected String createSubscription(String subscriptionNamePrefix, String testId) {
         String subscriptionName = subscriptionNamePrefix + "-" + testId;
-        ServiceBusAdministrationClient admin = new ServiceBusAdministrationClientBuilder()
-            .connectionString(connectionString)
-            .buildClient();
+        ServiceBusAdministrationClient admin = administrationClient();
 
         admin.createSubscription(
             topicName,

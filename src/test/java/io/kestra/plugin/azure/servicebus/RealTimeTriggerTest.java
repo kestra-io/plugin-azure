@@ -35,9 +35,9 @@ class RealTimeTriggerTest extends BaseServiceBusTest {
         RealTimeTrigger realTimeTrigger = RealTimeTrigger.builder()
             .id(RealTimeTriggerTest.class.getSimpleName())
             .type(RealTimeTrigger.class.getSimpleName())
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .build();
 
@@ -76,9 +76,9 @@ class RealTimeTriggerTest extends BaseServiceBusTest {
         RealTimeTrigger realTimeTrigger = RealTimeTrigger.builder()
             .id(RealTimeTriggerTest.class.getSimpleName())
             .type(RealTimeTrigger.class.getSimpleName())
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .topicName(Property.ofValue(topicName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .subscriptionName(Property.ofValue(subscriptionName))
             .build();
 
@@ -109,10 +109,10 @@ class RealTimeTriggerTest extends BaseServiceBusTest {
         RealTimeTrigger realTimeTrigger = RealTimeTrigger.builder()
             .id(RealTimeTriggerTest.class.getSimpleName())
             .type(RealTimeTrigger.class.getSimpleName())
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .topicName(Property.ofValue(topicName))
             .queueName(Property.ofValue(queueName))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
 
         Map.Entry<ConditionContext, io.kestra.core.scheduler.model.TriggerState> context = TestsUtils.mockTrigger(runContextFactory, realTimeTrigger);
@@ -140,8 +140,8 @@ class RealTimeTriggerTest extends BaseServiceBusTest {
         RealTimeTrigger realTimeTrigger = RealTimeTrigger.builder()
             .id(RealTimeTriggerTest.class.getSimpleName())
             .type(RealTimeTrigger.class.getSimpleName())
-            .connectionString(Property.ofValue(connectionString))
-            .connectionString(Property.ofValue(connectionString))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
+            .fullyQualifiedNamespace(Property.ofValue(namespace))
             .build();
 
         Map.Entry<ConditionContext, io.kestra.core.scheduler.model.TriggerState> context = TestsUtils.mockTrigger(runContextFactory, realTimeTrigger);

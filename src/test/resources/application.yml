@@ -64,7 +64,7 @@ kestra:
         servicebus:
           queue-name: "unittest-queue"
           topic-name: "unittest-topic"
-          connection-string: ""
+          namespace: "unit-test-service-bus.servicebus.windows.net"
         sp:
           username: ""
           secret: ""

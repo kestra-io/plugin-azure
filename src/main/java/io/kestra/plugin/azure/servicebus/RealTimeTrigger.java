@@ -19,6 +19,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import static io.kestra.plugin.azure.servicebus.AbstractServiceBusTask.*;
 import static io.kestra.plugin.azure.servicebus.Consume.RECEIVE_MODE_DESCRIPTION;
@@ -70,6 +71,10 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
     @Schema(description = CONNECTION_STRING_DESCRIPTION)
     @PluginProperty(group = "connection", secret = true)
     private Property<String> connectionString;
+
+    @Schema(description = FULLY_QUALIFIED_NAMESPACE_DESCRIPTION)
+    @PluginProperty(group = "connection")
+    private Property<String> fullyQualifiedNamespace;
 
     @Schema(description = SUBSCRIPTION_NAME_DESCRIPTION)
     @PluginProperty(group = "advanced")
@@ -124,6 +129,7 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
             .topicName(topicName)
             .queueName(queueName)
             .connectionString(connectionString)
+            .fullyQualifiedNamespace(fullyQualifiedNamespace)
             .subscriptionName(subscriptionName)
             .clientId(clientId)
             .receiveMode(receiveMode)
@@ -134,21 +140,34 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
             .proxy(proxy)
             .build();
 
-        var client = consume.getServiceBusReceiverClientBuilder(runContext).disableAutoComplete().buildAsyncClient();
-        return client.receiveMessages().map(
-            (ServiceBusReceivedMessage serviceBusMessage) -> Message.builder()
-                .body(rSerdeType.deserialize(serviceBusMessage.getBody()))
-                .messageId(serviceBusMessage.getMessageId())
-                .subject(serviceBusMessage.getSubject())
-                .build()
-        ).map(
-            (message) -> TriggerService.generateRealtimeExecution(
-                this,
-                conditionContext,
-                context,
-                message
-            )
-        ).doFinally(signalType -> client.close());
+        var isPeekLock = consume.isPeekLock(runContext);
 
+        var client = consume.getServiceBusReceiverClientBuilder(runContext).disableAutoComplete().buildAsyncClient();
+        return client.receiveMessages().concatMap(serviceBusMessage -> {
+            Execution execution;
+            try {
+                execution = TriggerService.generateRealtimeExecution(
+                    this,
+                    conditionContext,
+                    context,
+                    Message.builder()
+                        .body(rSerdeType.deserialize(serviceBusMessage.getBody()))
+                        .messageId(serviceBusMessage.getMessageId())
+                        .subject(serviceBusMessage.getSubject())
+                        .build()
+                );
+            } catch (RuntimeException e) {
+                if (!isPeekLock) {
+                    return Flux.error(e);
+                }
+                return Consume.Settlement.ABANDON.apply(client, serviceBusMessage, runContext).thenMany(Flux.<Execution>error(e));
+            }
+
+            if (!isPeekLock) {
+                return Flux.just(execution);
+            }
+
+            return Mono.just(execution).concatWith(Consume.Settlement.COMPLETE.apply(client, serviceBusMessage, runContext).then(Mono.<Execution>empty()));
+        }).doFinally(signalType -> client.close());
     }
 }

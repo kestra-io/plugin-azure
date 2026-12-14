@@ -157,7 +157,7 @@ class FetchTest {
         var providers = mock(ResourceProviders.class);
         when(providers.resources(any(QueryRequest.class))).thenAnswer(invocation ->
         {
-            QueryRequest request = invocation.getArgument(0);
+            var request = invocation.<QueryRequest> getArgument(0);
             requests.add(request);
             var token = request.options().skipToken();
             if (token == null) {
@@ -195,7 +195,7 @@ class FetchTest {
         var providers = mock(ResourceProviders.class);
         when(providers.resources(any(QueryRequest.class))).thenAnswer(invocation ->
         {
-            QueryRequest request = invocation.getArgument(0);
+            var request = invocation.<QueryRequest> getArgument(0);
             var subscription = request.subscriptions().getFirst();
             if (subscription.equals("denied")) {
                 throw status(403);
@@ -292,12 +292,12 @@ class FetchTest {
 
     @Test
     void pushesOnlyExactTypesToTheQuery() {
-        assertThat(Fetch.query(List.of()), is(BASE_QUERY + " | order by id asc"));
+        assertThat(Fetch.query(List.of()), is("%s | order by id asc".formatted(BASE_QUERY)));
         assertThat(
             Fetch.query(List.of("Microsoft.Storage/storageAccounts", "microsoft.compute/virtualMachines")),
-            is(BASE_QUERY + " | where type in~ ('microsoft.storage/storageaccounts', 'microsoft.compute/virtualmachines') | order by id asc")
+            is("%s | where type in~ ('microsoft.storage/storageaccounts', 'microsoft.compute/virtualmachines') | order by id asc".formatted(BASE_QUERY))
         );
-        assertThat(Fetch.query(List.of("Microsoft.Storage/storageAccounts", "microsoft.compute/*")), is(BASE_QUERY + " | order by id asc"));
+        assertThat(Fetch.query(List.of("Microsoft.Storage/storageAccounts", "microsoft.compute/*")), is("%s | order by id asc".formatted(BASE_QUERY)));
     }
 
     @Test
@@ -308,7 +308,7 @@ class FetchTest {
     @Test
     void neverEmbedsAMaliciousTypeInTheQuery() throws Exception {
         var malicious = "microsoft.storage/storageaccounts') | where 1 == 1 //";
-        assertThat(Fetch.query(List.of(malicious)), is(BASE_QUERY + " | order by id asc"));
+        assertThat(Fetch.query(List.of(malicious)), is("%s | order by id asc".formatted(BASE_QUERY)));
 
         var queries = new ArrayList<String>();
         var providers = mock(ResourceProviders.class);
@@ -321,7 +321,7 @@ class FetchTest {
         var runContext = runContextFactory.of();
         var output = run(task().includeTypes(Property.ofValue(List.of(malicious))).build(), runContext, providers);
 
-        assertThat(queries, contains(BASE_QUERY + " | order by id asc"));
+        assertThat(queries, contains("%s | order by id asc".formatted(BASE_QUERY)));
         assertThat(read(runContext, output).stream().filter(resource -> !resource.isExcluded()).toList(), hasSize(0));
     }
 

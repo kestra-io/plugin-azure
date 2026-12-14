@@ -44,9 +44,9 @@ import lombok.experimental.SuperBuilder;
                     filePath: "full/path/to/file.txt"
 
                   - id: log_size
-                    type: io.kestra.plugin.core.debug.Echo
+                    type: io.kestra.plugin.core.log.Log
                     level: INFO
-                    format: " {{ outputs.read_file.file.size }}"
+                    message: "{{ outputs.read_file.file.size }}"
                 """
         )
     }

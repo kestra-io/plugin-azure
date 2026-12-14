@@ -22,6 +22,7 @@ import com.azure.resourcemanager.resourcegraph.models.QueryResponse;
 import com.azure.resourcemanager.resourcegraph.models.ResourceProviders;
 import com.azure.resourcemanager.resourcegraph.models.ResultFormat;
 import com.azure.resourcemanager.resourcegraph.models.ResultTruncated;
+import com.microsoft.aad.msal4j.MsalServiceException;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.annotations.Example;
@@ -186,6 +187,8 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
                 response = providers.resources(request);
             } catch (HttpResponseException e) {
                 throw requestFailed(scopeName, e);
+            } catch (MsalServiceException e) {
+                throw credentialsRejected(scopeName, e);
             }
 
             var nextSkipToken = response.skipToken();
@@ -205,13 +208,17 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         }).concatMapIterable(Function.identity(), 1);
     }
 
+    private static IllegalStateException credentialsRejected(String scopeName, RuntimeException e) {
+        return new IllegalStateException(
+            "Azure rejected the credentials while querying '%s'. Check the tenantId, clientId and clientSecret or the environment credentials. Details: %s"
+                .formatted(scopeName, e.getMessage()),
+            e
+        );
+    }
+
     private static IllegalStateException requestFailed(String scopeName, HttpResponseException e) {
         if (e.getResponse() == null) {
-            return new IllegalStateException(
-                "Azure rejected the credentials while querying '%s'. Check the tenantId, clientId and clientSecret or the environment credentials. Details: %s"
-                    .formatted(scopeName, e.getMessage()),
-                e
-            );
+            return credentialsRejected(scopeName, e);
         }
         var status = e.getResponse().getStatusCode();
         var advice = switch (status) {

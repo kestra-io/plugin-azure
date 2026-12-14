@@ -21,6 +21,7 @@ import com.azure.resourcemanager.resourcegraph.models.QueryRequest;
 import com.azure.resourcemanager.resourcegraph.models.QueryResponse;
 import com.azure.resourcemanager.resourcegraph.models.ResourceProviders;
 import com.azure.resourcemanager.resourcegraph.models.ResultTruncated;
+import com.microsoft.aad.msal4j.MsalServiceException;
 
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.flows.Flow;
@@ -249,6 +250,18 @@ class FetchTest {
 
         assertThat(error.getMessage().contains("Check the tenantId, clientId and clientSecret"), is(true));
         assertThat(error.getMessage().contains("Details: bad"), is(true));
+    }
+
+    @Test
+    void reportsRejectedClientSecret() {
+        var providers = mock(ResourceProviders.class);
+        var rejected = new MsalServiceException("AADSTS700038: not a valid application identifier", "unauthorized_client");
+        when(providers.resources(any(QueryRequest.class))).thenThrow(rejected);
+
+        var error = assertThrows(IllegalStateException.class, () -> run(task().build(), runContextFactory.of(), providers));
+
+        assertThat(error.getMessage().contains("Azure rejected the credentials while querying 'all'"), is(true));
+        assertThat(error.getMessage().contains("AADSTS700038"), is(true));
     }
 
     @Test

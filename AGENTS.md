@@ -84,6 +84,7 @@ Infrastructure dependencies (Docker Compose services):
 - `io.kestra.plugin.azure.monitoring.Push`
 - `io.kestra.plugin.azure.monitoring.Query`
 - `io.kestra.plugin.azure.monitoring.Trigger`
+- `io.kestra.plugin.azure.resource.Fetch`
 - `io.kestra.plugin.azure.sentinel.ListIncidents`
 - `io.kestra.plugin.azure.sentinel.GetIncident`
 - `io.kestra.plugin.azure.sentinel.UpdateIncident`

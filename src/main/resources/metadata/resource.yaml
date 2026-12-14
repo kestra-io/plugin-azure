@@ -1,0 +1,8 @@
+group: io.kestra.plugin.azure.resource
+name: "resource"
+title: "Azure Resources"
+description: "Task to inventory Azure resources across subscriptions with Azure Resource Graph."
+body: "Authenticate using an Microsoft Entra ID service principal (tenantId, clientId, clientSecret, optionally pemCertificate) or the default Azure credentials. The identity needs the Reader role on every subscription to fetch. Fetch writes one Ion record per resource and reports a status per subscription, so a missing permission or a maxResults cut-off is never mistaken for deleted resources."
+videos: []
+createdBy: "Kestra Core Team"
+managedBy: "Kestra Core Team"

@@ -1,6 +1,7 @@
 package io.kestra.plugin.azure.storage.blob;
 
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 
@@ -214,5 +215,77 @@ class TriggerTest extends AbstractTest {
 
         Optional<Execution> updateExecution = trigger.evaluate(context.getKey(), context.getValue().context());
         assertThat(updateExecution.isPresent(), is(true));
+    }
+
+    @Test
+    void shouldFireBlobsBeyondMaxFilesOnLaterPollsWhenActionIsNone() throws Exception {
+        var prefix = "trigger/max-files-%s".formatted(IdUtils.create());
+        var uploaded = new HashSet<String>();
+        for (var i = 0; i < 3; i++) {
+            uploaded.add(upload(prefix).getBlob().getName());
+        }
+
+        var trigger = maxFilesTrigger(prefix);
+        Map.Entry<ConditionContext, io.kestra.core.scheduler.model.TriggerState> context = TestsUtils.mockTrigger(runContextFactory, trigger);
+
+        var fired = new HashSet<String>();
+        for (var i = 0; i < 3; i++) {
+            var blobs = firedBlobs(trigger, context);
+            assertThat(blobs.size(), is(1));
+            fired.add(blobs.getFirst().get("name").toString());
+        }
+        assertThat(fired, is(uploaded));
+        assertThat(firedBlobs(trigger, context).isEmpty(), is(true));
+
+        var added = upload(prefix).getBlob().getName();
+        var blobs = firedBlobs(trigger, context);
+        assertThat(blobs.size(), is(1));
+        assertThat(blobs.getFirst().get("name"), is(added));
+    }
+
+    @Test
+    void shouldFireUpdatesBeyondMaxFilesOnLaterPolls() throws Exception {
+        var prefix = "trigger/max-files-update-%s".formatted(IdUtils.create());
+        var first = upload(prefix).getBlob().getName();
+        var second = upload(prefix).getBlob().getName();
+
+        var trigger = maxFilesTrigger(prefix);
+        Map.Entry<ConditionContext, io.kestra.core.scheduler.model.TriggerState> context = TestsUtils.mockTrigger(runContextFactory, trigger);
+        firedBlobs(trigger, context);
+        firedBlobs(trigger, context);
+
+        update(first);
+        update(second);
+        Thread.sleep(2000);
+
+        for (var i = 0; i < 2; i++) {
+            var blobs = firedBlobs(trigger, context);
+            assertThat(blobs.size(), is(1));
+            assertThat(blobs.getFirst().get("changeType"), is("UPDATE"));
+        }
+        assertThat(firedBlobs(trigger, context).isEmpty(), is(true));
+    }
+
+    private Trigger maxFilesTrigger(String prefix) {
+        return Trigger.builder()
+            .id("blob-%s".formatted(IdUtils.create()))
+            .type(Trigger.class.getName())
+            .endpoint(Property.ofValue(storageEndpoint))
+            .connectionString(Property.ofValue(connectionString))
+            .container(Property.ofValue(container))
+            .prefix(Property.ofValue(prefix))
+            .action(Property.ofValue(ActionInterface.Action.NONE))
+            .maxFiles(Property.ofValue(1))
+            .interval(Duration.ofSeconds(10))
+            .build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.List<Map<String, Object>> firedBlobs(Trigger trigger, Map.Entry<ConditionContext, io.kestra.core.scheduler.model.TriggerState> context) throws Exception {
+        var execution = trigger.evaluate(context.getKey(), context.getValue().context());
+        if (execution.isEmpty()) {
+            return java.util.List.of();
+        }
+        return (java.util.List<Map<String, Object>>) execution.get().getTrigger().getVariables().get("blobs");
     }
 }

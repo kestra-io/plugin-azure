@@ -39,6 +39,7 @@ import io.kestra.plugin.azure.storage.blob.abstracts.ActionInterface;
 import io.kestra.plugin.azure.storage.blob.services.BlobService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import reactor.core.Disposable;
@@ -176,12 +177,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     private Property<ListInterface.Filter> filter = Property.ofValue(Filter.FILES);
 
     @Schema(
-        title = "The maximum number of blobs that trigger an execution per poll",
-        description = "Blobs already seen do not count toward this limit. Blobs over the limit are picked up on the next poll."
+        title = "Max files",
+        description = """
+            The maximum number of new or updated blobs to process per evaluation. Blobs already seen do not count toward this limit, and the remaining new or updated blobs are processed on later evaluations. Defaults to 25, minimum 1.
+            """
     )
     @Builder.Default
     @PluginProperty(group = "execution")
-    private Property<Integer> maxFiles = Property.ofValue(25);
+    private Property<@Min(1) Integer> maxFiles = Property.ofValue(25);
 
     @Builder.Default
     private final Property<On> on = Property.ofValue(On.CREATE_OR_UPDATE);
@@ -264,7 +267,8 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var asyncClient = BlobService.asyncClient(
             this.endpoint, this.connectionString, this.sharedKeyAccountName, this.sharedKeyAccountAccessKey, this.sasToken, runContext
         );
-        var rContainer = runContext.render(this.container).as(String.class).orElseThrow();
+        var rContainer = runContext.render(this.container).as(String.class)
+            .orElseThrow(() -> new IllegalArgumentException("`container` is required: set the name of the Blob container to watch."));
         var containerAsyncClient = asyncClient.getBlobContainerAsyncClient(rContainer);
 
         var options = new ListBlobsOptions().setPrefix(runContext.render(this.prefix).as(String.class).orElse(null));

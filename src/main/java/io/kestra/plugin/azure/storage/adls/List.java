@@ -28,7 +28,7 @@ import lombok.experimental.SuperBuilder;
     examples = {
         @Example(
             full = true,
-            title = "List all files and directories in a specific Azure Data Lake Storage directory and log each file data output.",
+            title = "List all files and directories in a specific Azure Data Lake Storage directory and log the file names.",
             code = """
                 id: azure_data_lake_storage_list
                 namespace: company.team
@@ -41,14 +41,10 @@ import lombok.experimental.SuperBuilder;
                     endpoint: "https://yourblob.blob.core.windows.net"
                     directoryPath: "path/to/my/directory/"
 
-                  - id: for_each_file
-                    type: io.kestra.plugin.core.flow.EachParallel
-                    value: "{{ outputs.list_files_in_dir.files }}"
-                    tasks:
-                      - id: log_file_name
-                        type: io.kestra.plugin.core.debug.Echo
-                        level: DEBUG
-                        format: "{{ taskrun.value }}"
+                  - id: log_file_names
+                    type: io.kestra.plugin.core.log.Log
+                    level: DEBUG
+                    message: "{{ outputs.list_files_in_dir.files | jq('.[].name') }}"
                 """
         )
     }

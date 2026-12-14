@@ -226,7 +226,7 @@ class TriggerTest extends AbstractTest {
         }
 
         var trigger = maxFilesTrigger(prefix);
-        Map.Entry<ConditionContext, io.kestra.core.scheduler.model.TriggerState> context = TestsUtils.mockTrigger(runContextFactory, trigger);
+        var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 
         var fired = new HashSet<String>();
         for (var i = 0; i < 3; i++) {
@@ -250,7 +250,7 @@ class TriggerTest extends AbstractTest {
         var second = upload(prefix).getBlob().getName();
 
         var trigger = maxFilesTrigger(prefix);
-        Map.Entry<ConditionContext, io.kestra.core.scheduler.model.TriggerState> context = TestsUtils.mockTrigger(runContextFactory, trigger);
+        var context = TestsUtils.mockTrigger(runContextFactory, trigger);
         firedBlobs(trigger, context);
         firedBlobs(trigger, context);
 

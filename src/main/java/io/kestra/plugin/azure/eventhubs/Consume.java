@@ -267,6 +267,7 @@ public class Consume extends AbstractEventHubTask implements EventHubConsumerInt
             .connectionString(Property.ofValue(renderedMap.get("connectionString")))
             .sharedKeyAccountAccessKey(Property.ofValue(renderedMap.get("sharedKeyAccountAccessKey")))
             .sharedKeyAccountName(Property.ofValue(renderedMap.get("sharedKeyAccountName")))
+            .proxy(pluginConfig.getProxy())
             .build();
         BlobContainerAsyncClient client = factory.createBlobContainerAsyncClient(
             new BlobContainerClientConfig(runContext, config)

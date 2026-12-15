@@ -6,12 +6,14 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.*;
 import io.kestra.core.models.conditions.ConditionContext;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.*;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.client.AzureProxies;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -115,6 +117,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @NotNull
     protected Property<String> endpoint;
 
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     @Builder.Default
     private final Duration interval = Duration.ofSeconds(60);
 
@@ -160,6 +170,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .tenantId(this.tenantId)
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
+            .proxy(this.proxy)
             .resourceIds(this.resourceIds)
             .metricNames(this.metricNames)
             .metricsNamespace(this.metricsNamespace)

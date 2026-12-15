@@ -9,6 +9,7 @@ import com.azure.identity.DefaultAzureCredentialBuilder;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.shared.AzureProxyService;
 import io.kestra.plugin.azure.storage.abstracts.AbstractStorageWithSas;
 
 import lombok.EqualsAndHashCode;
@@ -28,6 +29,8 @@ public abstract class AbstractTableStorage extends AbstractStorageWithSas implem
     protected TableServiceClient client(RunContext runContext) throws IllegalVariableEvaluationException {
         TableServiceClientBuilder builder = new TableServiceClientBuilder()
             .endpoint(runContext.render(endpoint).as(String.class).orElseThrow());
+        var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
+        httpClient.ifPresent(builder::httpClient);
 
         if (this.connectionString != null) {
             builder.connectionString(runContext.render(connectionString).as(String.class).orElseThrow());
@@ -41,7 +44,9 @@ public abstract class AbstractTableStorage extends AbstractStorageWithSas implem
         } else if (this.sasToken != null) {
             builder.sasToken(runContext.render(this.sasToken).as(String.class).orElseThrow());
         } else {
-            builder.credential(new DefaultAzureCredentialBuilder().build());
+            var credentialBuilder = new DefaultAzureCredentialBuilder();
+            httpClient.ifPresent(credentialBuilder::httpClient);
+            builder.credential(credentialBuilder.build());
         }
 
         return builder.buildClient();

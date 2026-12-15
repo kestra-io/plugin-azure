@@ -1,5 +1,6 @@
 package io.kestra.plugin.azure.eventhubs;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.plugin.azure.shared.AzureClientWithSasInterface;
 
@@ -40,4 +41,6 @@ public interface EventHubClientInterface extends AzureClientWithSasInterface {
     )
     @PluginProperty(group = "advanced")
     Property<Long> getClientRetryDelay();
+
+    ProxyConfiguration getProxy();
 }

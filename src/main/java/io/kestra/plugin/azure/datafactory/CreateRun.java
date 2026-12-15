@@ -261,7 +261,12 @@ public class CreateRun extends AbstractAzureIdentityConnection implements Runnab
 
     private DataFactoryManager dataFactoryManager(RunContext runContext) throws IllegalVariableEvaluationException {
         runContext.logger().info("Authenticating to Azure Data Factory");
-        return DataFactoryManager.authenticate(credentials(runContext), profile(runContext));
+        var credential = credentials(runContext);
+        var profile = profile(runContext);
+        var httpClient = proxyHttpClient(runContext);
+        return httpClient.isPresent() ?
+            DataFactoryManager.configure().withHttpClient(httpClient.get()).authenticate(credential, profile) :
+            DataFactoryManager.authenticate(credential, profile);
     }
 
     public AzureProfile profile(RunContext runContext) throws IllegalVariableEvaluationException {

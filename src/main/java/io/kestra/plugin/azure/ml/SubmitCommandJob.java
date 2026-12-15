@@ -240,6 +240,7 @@ public class SubmitCommandJob extends AbstractMachineLearningTask implements Run
 
         Map<String, Double> metrics = MachineLearningService.mlflowMetrics(
             runContext,
+            this.proxy,
             credentials(runContext),
             manager,
             rResourceGroupName,

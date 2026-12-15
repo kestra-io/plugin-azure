@@ -38,10 +38,12 @@ public abstract class AbstractLogicAppsTask extends AbstractAzureIdentityConnect
         String tenant = runContext.render(this.tenantId).as(String.class).orElse(null);
         String subscription = runContext.render(this.subscriptionId).as(String.class).orElseThrow();
 
-        return LogicManager.authenticate(
-            credentials(runContext),
-            new AzureProfile(tenant, subscription, AzureEnvironment.AZURE)
-        );
+        var credential = credentials(runContext);
+        var profile = new AzureProfile(tenant, subscription, AzureEnvironment.AZURE);
+        var httpClient = proxyHttpClient(runContext);
+        return httpClient.isPresent() ?
+            LogicManager.configure().withHttpClient(httpClient.get()).authenticate(credential, profile) :
+            LogicManager.authenticate(credential, profile);
     }
 
     @FunctionalInterface

@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -25,6 +26,7 @@ import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.core.storages.kv.KVMetadata;
 import io.kestra.core.storages.kv.KVStore;
 import io.kestra.core.storages.kv.KVValueAndMetadata;
+import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureIdentityConnectionInterface;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -91,6 +93,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
     protected Property<String> pemCertificate;
+
+    @Schema(
+        title = AzureProxies.PROXY_TITLE,
+        description = AzureProxies.PROXY_DESCRIPTION,
+        example = AzureProxies.PROXY_EXAMPLE
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
 
     @NotNull
     @Schema(
@@ -207,7 +217,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var rFilter = runContext.render(filter).as(String.class).orElse(null);
         var incidents = ListIncidents.builder()
             .id(id).type(ListIncidents.class.getName())
-            .tenantId(tenantId).clientId(clientId).clientSecret(clientSecret).pemCertificate(pemCertificate)
+            .tenantId(tenantId).clientId(clientId).clientSecret(clientSecret).pemCertificate(pemCertificate).proxy(proxy)
             .subscriptionId(subscriptionId).resourceGroup(resourceGroup).workspaceName(workspaceName)
             .armEndpoint(armEndpoint).severities(severities).statuses(statuses).top(top).build();
         var poll = poll(previous, Instant.now(), rInitialLookback, rMaxIncidents, rFilter, (pollFilter, consumer) -> incidents.incidentPages(runContext, pollFilter, ORDER, consumer));

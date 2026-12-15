@@ -27,6 +27,7 @@ public abstract class AbstractDataLakeConnection extends AbstractStorageWithSas 
             runContext.render(this.sharedKeyAccountName).as(String.class).orElse(null),
             runContext.render(this.sharedKeyAccountAccessKey).as(String.class).orElse(null),
             runContext.render(this.sasToken).as(String.class).orElse(null),
+            this.proxy,
             runContext
         );
     }

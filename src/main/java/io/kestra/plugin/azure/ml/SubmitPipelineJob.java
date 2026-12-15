@@ -218,6 +218,7 @@ public class SubmitPipelineJob extends AbstractMachineLearningTask implements Ru
 
         Map<String, Double> metrics = MachineLearningService.mlflowMetrics(
             runContext,
+            this.proxy,
             credentials(runContext),
             manager,
             rResourceGroupName,

@@ -225,7 +225,7 @@ public class RegisterModel extends AbstractMachineLearningTask implements Runnab
             // Every blob uploaded above is orphaned the moment this method fails to register a version for it —
             // nothing else will ever reference them, so clean them up rather than leaking storage indefinitely.
             for (String path : uploadedBlobPaths) {
-                MachineLearningService.deleteFromDefaultDatastore(runContext, manager, credentials(runContext), rResourceGroupName, rWorkspaceName, path);
+                MachineLearningService.deleteFromDefaultDatastore(runContext, manager, credentials(runContext), proxyHttpClient(runContext), rResourceGroupName, rWorkspaceName, path);
             }
             throw e;
         }
@@ -288,6 +288,7 @@ public class RegisterModel extends AbstractMachineLearningTask implements Runnab
             runContext,
             manager,
             credentials(runContext),
+            proxyHttpClient(runContext),
             rSubscriptionId(runContext),
             resourceGroupName,
             workspaceName,

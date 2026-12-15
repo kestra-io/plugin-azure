@@ -59,8 +59,8 @@ class TriggerCancellationTest {
         );
 
         try (var mocked = mockStatic(DataLakeService.class)) {
-            mocked.when(() -> DataLakeService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
-            mocked.when(() -> DataLakeService.client(any(), any(), any(), any(), any(), any()))
+            mocked.when(() -> DataLakeService.asyncClient(any(), any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
+            mocked.when(() -> DataLakeService.client(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(mock(DataLakeServiceClient.class, RETURNS_MOCKS));
 
             var trigger = Trigger.builder()
@@ -145,8 +145,8 @@ class TriggerCancellationTest {
         var syncClient = syncClientWithOneFile();
 
         try (var mocked = mockStatic(DataLakeService.class)) {
-            mocked.when(() -> DataLakeService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
-            mocked.when(() -> DataLakeService.client(any(), any(), any(), any(), any(), any())).thenReturn(syncClient);
+            mocked.when(() -> DataLakeService.asyncClient(any(), any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
+            mocked.when(() -> DataLakeService.client(any(), any(), any(), any(), any(), any(), any())).thenReturn(syncClient);
             var trigger = triggerBuilder().listTimeout(Duration.ofMillis(200)).build();
             var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 
@@ -169,8 +169,8 @@ class TriggerCancellationTest {
         var syncClient = syncClientWithOneFile();
 
         try (var mocked = mockStatic(DataLakeService.class)) {
-            mocked.when(() -> DataLakeService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
-            mocked.when(() -> DataLakeService.client(any(), any(), any(), any(), any(), any())).thenReturn(syncClient);
+            mocked.when(() -> DataLakeService.asyncClient(any(), any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
+            mocked.when(() -> DataLakeService.client(any(), any(), any(), any(), any(), any(), any())).thenReturn(syncClient);
             var trigger = triggerBuilder().build();
             var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 

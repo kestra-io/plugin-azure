@@ -73,6 +73,8 @@ public class Embeddings extends AbstractAiFoundryTask implements RunnableTask<Em
         EmbeddingsClientBuilder builder = new EmbeddingsClientBuilder()
             .endpoint(getEndpoint(runContext));
 
+        proxyHttpClient(runContext).ifPresent(builder::httpClient);
+
         KeyCredential key = getKeyCredential(runContext);
         if (key != null) {
             builder.credential(key);

@@ -57,7 +57,7 @@ class TriggerCancellationTest {
         );
 
         try (var mocked = mockStatic(BlobService.class)) {
-            mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
+            mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
             var trigger = Trigger.builder()
                 .id("blob-" + IdUtils.create())
                 .type(Trigger.class.getName())
@@ -122,7 +122,7 @@ class TriggerCancellationTest {
         mockedDownload(Mono.delay(Duration.ofMillis(800)).thenReturn(props), asyncClient);
 
         try (var mocked = mockStatic(BlobService.class)) {
-            mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
+            mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
             var trigger = triggerBuilder().listTimeout(Duration.ofMillis(200)).build();
             var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 
@@ -145,7 +145,7 @@ class TriggerCancellationTest {
         );
 
         try (var mocked = mockStatic(BlobService.class)) {
-            mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
+            mocked.when(() -> BlobService.asyncClient(any(), any(), any(), any(), any(), any(), any())).thenReturn(asyncClient);
             var trigger = triggerBuilder().build();
             var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 

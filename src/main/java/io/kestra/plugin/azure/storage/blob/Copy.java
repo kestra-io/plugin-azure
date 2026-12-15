@@ -95,6 +95,7 @@ public class Copy extends AbstractBlobStorageWithSas implements RunnableTask<Cop
                 .sharedKeyAccountName(this.sharedKeyAccountName)
                 .sharedKeyAccountAccessKey(this.sharedKeyAccountAccessKey)
                 .sasToken(this.sasToken)
+                .proxy(this.proxy)
                 .container(this.from.container)
                 .name(this.from.name)
                 .build()

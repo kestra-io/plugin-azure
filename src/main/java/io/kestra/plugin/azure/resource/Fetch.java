@@ -163,13 +163,13 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         return ResourceGraphManager.authenticate(credentials(runContext), new AzureProfile(rTenantId, null, AzureEnvironment.AZURE));
     }
 
-    // Only exact types are pushed to the query, after a strict character check, so no input can alter it. ResourceFilter lowercases them.
+    // Only exact types are pushed to the query, after a strict character check, so no input can alter it.
     static String query(List<String> includeTypes) {
         var canPushTypes = !includeTypes.isEmpty() && includeTypes.stream().allMatch(type -> EXACT_TYPE.matcher(type).matches());
         var typeFilter = canPushTypes
             ? " | where type in~ (%s)".formatted(
                 includeTypes.stream()
-                    .map("'%s'"::formatted)
+                    .map(type -> "'%s'".formatted(type.toLowerCase(Locale.ROOT)))
                     .distinct()
                     .collect(Collectors.joining(", "))
             )

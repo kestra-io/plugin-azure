@@ -308,7 +308,7 @@ class FetchTest {
     void pushesOnlyExactTypesToTheQuery() {
         assertThat(Fetch.query(List.of()), is("%s | order by id asc".formatted(BASE_QUERY)));
         assertThat(
-            Fetch.query(List.of("microsoft.storage/storageaccounts", "microsoft.compute/virtualmachines", "microsoft.storage/storageaccounts")),
+            Fetch.query(List.of("Microsoft.Storage/storageAccounts", "microsoft.compute/virtualMachines", "microsoft.storage/storageaccounts")),
             is("%s | where type in~ ('microsoft.storage/storageaccounts', 'microsoft.compute/virtualmachines') | order by id asc".formatted(BASE_QUERY))
         );
         assertThat(Fetch.query(List.of("microsoft.storage/storageaccounts", "microsoft.compute/*")), is("%s | order by id asc".formatted(BASE_QUERY)));

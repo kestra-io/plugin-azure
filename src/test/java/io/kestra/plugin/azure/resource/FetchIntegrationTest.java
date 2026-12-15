@@ -80,7 +80,7 @@ class FetchIntegrationTest extends AbstractFlociTest {
     }
 
     @Test
-    void exactTypesArePushedToTheQuery() throws Exception {
+    void fetchesOnlyTheRequestedTypeFromOneSubscription() throws Exception {
         var runContext = runContextFactory.of();
         var task = task()
             .subscriptionIds(Property.ofValue(List.of(floci.getSubscriptionId())))

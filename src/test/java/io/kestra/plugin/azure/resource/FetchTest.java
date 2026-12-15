@@ -2,7 +2,6 @@ package io.kestra.plugin.azure.resource;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -123,6 +122,7 @@ class FetchTest {
         storage.put("sku", Map.of("name", "Standard_LRS"));
         storage.put("properties", Map.of("primaryEndpoints", Map.of("blob", "https://mystore.blob.core.windows.net/")));
         storage.put("systemData", Map.of("createdAt", "2026-01-02T03:04:05Z"));
+        storage.put("managedBy", null);
         var global = new HashMap<String, Object>(row("/subscriptions/s1/resourceGroups/rg/providers/Microsoft.Network/dnszones/z", "microsoft.network/dnszones", "s1", "rg"));
         global.put("location", "global");
         var providers = mock(ResourceProviders.class);
@@ -145,6 +145,7 @@ class FetchTest {
         assertThat(resource.getProperties().get("resourceGroup"), is("Rg"));
         assertThat(resource.getProperties().get("sku"), is(Map.of("name", "Standard_LRS")));
         assertThat(resource.getProperties().containsKey("id"), is(false));
+        assertThat(resource.getProperties().containsKey("managedBy"), is(false));
         assertThat(rows.get(1).getRegion(), nullValue());
         assertThat(rows.get(1).getCreatedAt(), nullValue());
         assertThat(output.getComplete(), is(true));
@@ -307,15 +308,10 @@ class FetchTest {
     void pushesOnlyExactTypesToTheQuery() {
         assertThat(Fetch.query(List.of()), is("%s | order by id asc".formatted(BASE_QUERY)));
         assertThat(
-            Fetch.query(List.of("Microsoft.Storage/storageAccounts", "microsoft.compute/virtualMachines")),
+            Fetch.query(List.of("microsoft.storage/storageaccounts", "microsoft.compute/virtualmachines", "microsoft.storage/storageaccounts")),
             is("%s | where type in~ ('microsoft.storage/storageaccounts', 'microsoft.compute/virtualmachines') | order by id asc".formatted(BASE_QUERY))
         );
-        assertThat(Fetch.query(List.of("Microsoft.Storage/storageAccounts", "microsoft.compute/*")), is("%s | order by id asc".formatted(BASE_QUERY)));
-    }
-
-    @Test
-    void queryIncludesResourceGroupsFromResourceContainers() {
-        assertThat(Fetch.query(List.of()).contains("union (resourcecontainers | where type =~ 'microsoft.resources/subscriptions/resourcegroups')"), is(true));
+        assertThat(Fetch.query(List.of("microsoft.storage/storageaccounts", "microsoft.compute/*")), is("%s | order by id asc".formatted(BASE_QUERY)));
     }
 
     @Test
@@ -323,7 +319,7 @@ class FetchTest {
         var malicious = "microsoft.storage/storageaccounts') | where 1 == 1 //";
         assertThat(Fetch.query(List.of(malicious)), is("%s | order by id asc".formatted(BASE_QUERY)));
 
-        var queries = new ArrayList<String>();
+        var queries = new CopyOnWriteArrayList<String>();
         var providers = mock(ResourceProviders.class);
         when(providers.resources(any(QueryRequest.class))).thenAnswer(invocation ->
         {

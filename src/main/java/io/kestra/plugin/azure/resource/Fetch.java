@@ -12,6 +12,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.management.AzureEnvironment;
 import com.azure.core.management.profile.AzureProfile;
@@ -162,13 +163,13 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         return ResourceGraphManager.authenticate(credentials(runContext), new AzureProfile(rTenantId, null, AzureEnvironment.AZURE));
     }
 
-    // Only exact types are pushed to the query, after a strict character check, so no input can alter it.
+    // Only exact types are pushed to the query, after a strict character check, so no input can alter it. ResourceFilter lowercases them.
     static String query(List<String> includeTypes) {
         var canPushTypes = !includeTypes.isEmpty() && includeTypes.stream().allMatch(type -> EXACT_TYPE.matcher(type).matches());
         var typeFilter = canPushTypes
             ? " | where type in~ (%s)".formatted(
                 includeTypes.stream()
-                    .map(type -> "'%s'".formatted(type.toLowerCase(Locale.ROOT)))
+                    .map("'%s'"::formatted)
                     .distinct()
                     .collect(Collectors.joining(", "))
             )
@@ -187,10 +188,10 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
             QueryResponse response;
             try {
                 response = providers.resources(request);
+            } catch (ClientAuthenticationException | MsalServiceException e) {
+                throw credentialsRejected(scopeName, e);
             } catch (HttpResponseException e) {
                 throw requestFailed(scopeName, e);
-            } catch (MsalServiceException e) {
-                throw credentialsRejected(scopeName, e);
             }
 
             var nextSkipToken = response.skipToken();
@@ -220,14 +221,14 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
 
     private static IllegalStateException requestFailed(String scopeName, HttpResponseException e) {
         if (e.getResponse() == null) {
-            return credentialsRejected(scopeName, e);
+            return new IllegalStateException("Azure Resource Graph failed for '%s' without an HTTP response. Details: %s".formatted(scopeName, e.getMessage()), e);
         }
         var status = e.getResponse().getStatusCode();
         var advice = switch (status) {
             case 401 -> "Check the tenantId, clientId and clientSecret or the environment credentials.";
             case 403 -> "Check that the identity has the Reader role on the subscription.";
             case 400 -> "Check the subscription IDs and the includeTypes values.";
-            case 404 -> "The subscription was not found. Check the subscription ID.";
+            case 404 -> "Check the subscription IDs and the tenantId.";
             case 429 -> "Azure Resource Graph is still throttling the identity after the SDK retries, so retry later or fetch fewer subscriptions per task.";
             default -> "Retry later.";
         };
@@ -256,7 +257,7 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         var properties = new LinkedHashMap<String, Object>();
         columns.forEach((key, value) ->
         {
-            if (!PROMOTED_COLUMNS.contains(String.valueOf(key))) {
+            if (value != null && !PROMOTED_COLUMNS.contains(String.valueOf(key))) {
                 properties.put(String.valueOf(key), value);
             }
         });
@@ -279,8 +280,8 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         var name = lowerCase(resource.getName());
         return "networkwatcherrg".equals(resourceGroup)
             || ("microsoft.network/networkwatchers".equals(resource.getType()) && name != null && name.startsWith("networkwatcher_"))
-            || resourceGroup != null && resourceGroup.startsWith("defaultresourcegroup-")
-            || RESOURCE_GROUP_TYPE.equals(resource.getType()) && text(resource.getProperties().get("managedBy")) != null;
+            || (resourceGroup != null && resourceGroup.startsWith("defaultresourcegroup-"))
+            || (RESOURCE_GROUP_TYPE.equals(resource.getType()) && text(resource.getProperties().get("managedBy")) != null);
     }
 
     private static Map<String, String> tags(Object tags) {

@@ -110,7 +110,7 @@ dependencies {
     implementation("com.azure:azure-ai-agents-persistent:1.0.0-beta.2", kestraProvidedJackson)
 
     // Shared kernel library
-    implementation 'io.kestra.plugin:plugin-azure-lib:1.3.1'
+    implementation 'io.kestra.plugin:plugin-azure-lib:1.3.2'
 
     // Azure HorizonDB (PostgreSQL wire protocol + Entra ID auth extension)
     implementation "org.postgresql:postgresql:42.7.15"
@@ -179,7 +179,7 @@ dependencies {
     testImplementation group: "io.kestra", name: "indexer", version: kestraVersion
 
     // Floci Azure emulator (Blob, Table, Cosmos DB, Event Hubs) for integration tests
-    testImplementation "io.floci:testcontainers-floci-az:2.17.0"
+    testImplementation "io.floci:testcontainers-floci-az:2.18.0"
 
     // test
     testImplementation "org.junit.jupiter:junit-jupiter-engine"

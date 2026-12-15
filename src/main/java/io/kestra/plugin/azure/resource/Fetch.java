@@ -22,6 +22,7 @@ import com.azure.resourcemanager.resourcegraph.models.QueryResponse;
 import com.azure.resourcemanager.resourcegraph.models.ResourceProviders;
 import com.azure.resourcemanager.resourcegraph.models.ResultFormat;
 import com.azure.resourcemanager.resourcegraph.models.ResultTruncated;
+import com.google.common.annotations.VisibleForTesting;
 import com.microsoft.aad.msal4j.MsalServiceException;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
@@ -155,6 +156,7 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         return CloudResourceService.write(runContext, filter, Fetch::isDefault, scopes);
     }
 
+    @VisibleForTesting
     ResourceGraphManager resourceGraph(RunContext runContext) throws IllegalVariableEvaluationException {
         var rTenantId = runContext.render(tenantId).as(String.class).orElse(null);
         return ResourceGraphManager.authenticate(credentials(runContext), new AzureProfile(rTenantId, null, AzureEnvironment.AZURE));

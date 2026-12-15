@@ -94,7 +94,8 @@ class FetchTest {
             .type(Fetch.class.getName())
             .tenantId(Property.ofValue("tenant"))
             .clientId(Property.ofValue("client"))
-            .clientSecret(Property.ofValue("secret"));
+            .clientSecret(Property.ofValue("secret"))
+            .subscriptionIds(Property.ofValue(List.of("s1")));
     }
 
     private static ResourceFetchOutput run(Fetch task, RunContext runContext, ResourceProviders providers) throws Exception {
@@ -149,7 +150,7 @@ class FetchTest {
         assertThat(rows.get(1).getRegion(), nullValue());
         assertThat(rows.get(1).getCreatedAt(), nullValue());
         assertThat(output.getComplete(), is(true));
-        assertThat(output.getScopes().getFirst().getScope(), is("all"));
+        assertThat(output.getScopes().getFirst().getScope(), is("s1"));
     }
 
     @Test
@@ -174,7 +175,7 @@ class FetchTest {
         assertThat(requests, hasSize(2));
         assertThat(requests.get(1).options().skipToken(), is("t1"));
         assertThat(requests.getFirst().options().top(), is(1000));
-        assertThat(requests.getFirst().subscriptions(), nullValue());
+        assertThat(requests.getFirst().subscriptions(), contains("s1"));
     }
 
     @Test
@@ -214,6 +215,40 @@ class FetchTest {
         );
         assertThat(output.getComplete(), is(false));
         assertThat(read(runContext, output).stream().map(CloudResource::getAccount).toList(), contains("s1", "s2"));
+    }
+
+    @Test
+    void fetchesEachVisibleSubscriptionWhenNoneIsSet() throws Exception {
+        var runContext = runContextFactory.of();
+        var requests = new CopyOnWriteArrayList<QueryRequest>();
+        var providers = mock(ResourceProviders.class);
+        when(providers.resources(any(QueryRequest.class))).thenAnswer(invocation ->
+        {
+            var request = invocation.<QueryRequest> getArgument(0);
+            requests.add(request);
+            if (request.query().equals(Fetch.SUBSCRIPTIONS_QUERY)) {
+                return page(null, Map.of("subscriptionId", "s1"), Map.of("subscriptionId", "s2"));
+            }
+            var subscription = request.subscriptions().getFirst();
+            return page(null, row("/subscriptions/%s/a".formatted(subscription), "microsoft.a/b", subscription, "rg"));
+        });
+
+        var output = run(task().subscriptionIds(null).build(), runContext, providers);
+
+        assertThat(requests.getFirst().subscriptions(), nullValue());
+        assertThat(output.getScopes().stream().map(ResourceFetchOutput.ScopeResult::getScope).toList(), contains("s1", "s2"));
+        assertThat(read(runContext, output).stream().map(CloudResource::getAccount).toList(), contains("s1", "s2"));
+    }
+
+    @Test
+    void failsWhenNoSubscriptionIsVisible() {
+        var providers = mock(ResourceProviders.class);
+        var empty = page(null);
+        when(providers.resources(any(QueryRequest.class))).thenReturn(empty);
+
+        var error = assertThrows(IllegalStateException.class, () -> run(task().subscriptionIds(null).build(), runContextFactory.of(), providers));
+
+        assertThat(error.getMessage(), is("The identity cannot read any subscription. Grant it the Reader role on the subscriptions to fetch, or set subscriptionIds."));
     }
 
     @Test
@@ -261,7 +296,7 @@ class FetchTest {
 
         var error = assertThrows(IllegalStateException.class, () -> run(task().build(), runContextFactory.of(), providers));
 
-        assertThat(error.getMessage().contains("Azure rejected the credentials while querying 'all'"), is(true));
+        assertThat(error.getMessage().contains("Azure rejected the credentials while querying 's1'"), is(true));
         assertThat(error.getMessage().contains("AADSTS700038"), is(true));
     }
 
@@ -284,10 +319,13 @@ class FetchTest {
         var vmDisk = new HashMap<String, Object>(row("/subscriptions/s1/disk", "microsoft.compute/disks", "s1", "rg"));
         vmDisk.put("managedBy", "/subscriptions/s1/vm");
         var rows = List.of(
-            row("/subscriptions/s1/watcher", "microsoft.network/networkwatchers", "s1", "NetworkWatcherRG"),
+            row("/subscriptions/s1/resourceGroups/NetworkWatcherRG", "microsoft.resources/subscriptions/resourcegroups", "s1", "NetworkWatcherRG"),
             row("/subscriptions/s1/NetworkWatcher_westeurope", "microsoft.network/networkwatchers", "s1", "custom"),
-            row("/subscriptions/s1/ws", "microsoft.operationalinsights/workspaces", "s1", "DefaultResourceGroup-WEU"),
+            row("/subscriptions/s1/resourceGroups/DefaultResourceGroup-WEU", "microsoft.resources/subscriptions/resourcegroups", "s1", "DefaultResourceGroup-WEU"),
             managedGroup,
+            row("/subscriptions/s1/ws", "microsoft.operationalinsights/workspaces", "s1", "DefaultResourceGroup-WEU"),
+            row("/subscriptions/s1/aks-node", "microsoft.compute/virtualmachinescalesets", "s1", "MC_rg"),
+            row("/subscriptions/s1/watcher", "microsoft.network/networkwatchers", "s1", "NetworkWatcherRG"),
             vmDisk,
             row("/subscriptions/s1/real", "microsoft.storage/storageaccounts", "s1", "rg")
         );
@@ -300,7 +338,7 @@ class FetchTest {
         var withoutDefaults = read(runContext, run(task().build(), runContext, providers));
         var withDefaults = read(runContext, run(task().includeDefaults(Property.ofValue(true)).build(), runContext, providers));
 
-        assertThat(withoutDefaults.stream().map(CloudResource::isExcluded).toList(), contains(true, true, true, true, false, false));
+        assertThat(withoutDefaults.stream().map(CloudResource::isExcluded).toList(), contains(true, true, true, true, false, false, false, false, false));
         assertThat(withDefaults.stream().noneMatch(CloudResource::isExcluded), is(true));
     }
 

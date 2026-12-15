@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -61,9 +62,9 @@ import reactor.core.publisher.Flux;
     description = """
         Lists the resources and resource groups of one or more subscriptions with a KQL query on the Azure Resource Graph `resources` and `resourcecontainers` tables, and writes one Ion record per resource to internal storage.
 
-        The identity needs the `Reader` role on every subscription to fetch. Resources of a subscription the identity cannot read are not returned by Azure, so the output reports a status per subscription: when `complete` is `false`, a resource missing from the file may still exist.
+        The identity needs the `Reader` role on every subscription to fetch. Each subscription is queried and reported as its own scope, so a subscription the identity cannot read is FAILED, and when `complete` is `false` a resource missing from the file may still exist.
 
-        Azure Resource Graph throttles requests per user. The Azure SDK retries throttled requests up to 3 times with exponential backoff, using the `Retry-After` header when Azure sends it. For large tenants, set `subscriptionIds` so each subscription is queried and reported separately.
+        Azure Resource Graph throttles requests per user. The Azure SDK retries throttled requests up to 3 times with exponential backoff, using the `Retry-After` header when Azure sends it. Large tenants can be split across tasks with `subscriptionIds`.
 
         Only the top-level `id` and `type` are lowercased. Resource IDs inside `properties` keep Azure's casing. Databases of PostgreSQL and MySQL flexible servers are not part of the `resources` table."""
 )
@@ -115,7 +116,8 @@ import reactor.core.publisher.Flux;
 )
 public class Fetch extends AbstractAzureIdentityConnection implements RunnableTask<ResourceFetchOutput>, ResourceFilterInterface {
     private static final int PAGE_SIZE = 1000;
-    private static final String ALL_SUBSCRIPTIONS_SCOPE = "all";
+    private static final String SUBSCRIPTIONS_SCOPE = "the subscription list";
+    static final String SUBSCRIPTIONS_QUERY = "resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | project subscriptionId | order by subscriptionId asc";
     private static final Pattern EXACT_TYPE = Pattern.compile("^[A-Za-z0-9./-]+$");
     private static final String RESOURCE_GROUP_TYPE = "microsoft.resources/subscriptions/resourcegroups";
     private static final Set<String> PROMOTED_COLUMNS = Set.of("id", "name", "type", "subscriptionId", "location", "tags");
@@ -124,7 +126,8 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         title = "Subscription IDs",
         description = """
             Subscriptions to fetch, each reported as its own scope in the output.
-            When empty, a single scope named `all` covers every subscription the identity can read."""
+            When empty, the subscriptions the identity can read are listed first and each is fetched as its own scope. \
+            A subscription that loses its `Reader` role then disappears from the scopes, so compare the scopes between runs before treating its resources as deleted."""
     )
     @PluginProperty(group = "source")
     private Property<List<String>> subscriptionIds;
@@ -148,11 +151,10 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         var query = query(filter.includeTypes());
         var providers = resourceGraph(runContext).resourceProviders();
 
-        var scopes = rSubscriptionIds.isEmpty()
-            ? List.of(new CloudResourceService.Scope(ALL_SUBSCRIPTIONS_SCOPE, resources(providers, query, List.of(), ALL_SUBSCRIPTIONS_SCOPE)))
-            : rSubscriptionIds.stream()
-                .map(subscription -> new CloudResourceService.Scope(subscription, resources(providers, query, List.of(subscription), subscription)))
-                .toList();
+        var subscriptions = rSubscriptionIds.isEmpty() ? visibleSubscriptions(providers) : rSubscriptionIds;
+        var scopes = subscriptions.stream()
+            .map(subscription -> new CloudResourceService.Scope(subscription, rows(providers, query, List.of(subscription), subscription).map(Fetch::toResource)))
+            .toList();
 
         return CloudResourceService.write(runContext, filter, Fetch::isDefault, scopes);
     }
@@ -160,7 +162,26 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
     @VisibleForTesting
     ResourceGraphManager resourceGraph(RunContext runContext) throws IllegalVariableEvaluationException {
         var rTenantId = runContext.render(tenantId).as(String.class).orElse(null);
-        return ResourceGraphManager.authenticate(credentials(runContext), new AzureProfile(rTenantId, null, AzureEnvironment.AZURE));
+        var credential = credentials(runContext);
+        var profile = new AzureProfile(rTenantId, null, AzureEnvironment.AZURE);
+        var httpClient = proxyHttpClient(runContext);
+        return httpClient.isPresent()
+            ? ResourceGraphManager.configure().withHttpClient(httpClient.get()).authenticate(credential, profile)
+            : ResourceGraphManager.authenticate(credential, profile);
+    }
+
+    // A tenant-wide query does not say which subscriptions it skipped, so each visible subscription becomes its own scope.
+    private static List<String> visibleSubscriptions(ResourceProviders providers) {
+        var subscriptions = rows(providers, SUBSCRIPTIONS_QUERY, List.of(), SUBSCRIPTIONS_SCOPE)
+            .map(row -> text(row.get("subscriptionId")))
+            .filter(Objects::nonNull)
+            .distinct()
+            .collectList()
+            .block();
+        if (subscriptions == null || subscriptions.isEmpty()) {
+            throw new IllegalStateException("The identity cannot read any subscription. Grant it the Reader role on the subscriptions to fetch, or set subscriptionIds.");
+        }
+        return subscriptions;
     }
 
     // Only exact types are pushed to the query, after a strict character check, so no input can alter it.
@@ -177,8 +198,8 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         return "resources | union (resourcecontainers | where type =~ '%s')%s | order by id asc".formatted(RESOURCE_GROUP_TYPE, typeFilter);
     }
 
-    private static Flux<CloudResource> resources(ResourceProviders providers, String query, List<String> subscriptions, String scopeName) {
-        return Flux.<List<CloudResource>, String> generate(() -> null, (skipToken, sink) ->
+    private static Flux<Map<?, ?>> rows(ResourceProviders providers, String query, List<String> subscriptions, String scopeName) {
+        return Flux.<List<Map<?, ?>>, String> generate(() -> null, (skipToken, sink) ->
         {
             var request = new QueryRequest()
                 .withQuery(query)
@@ -203,7 +224,7 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
                 );
             }
 
-            sink.next(toResources(response.data()));
+            sink.next(rows(response.data()));
             if (!hasNextPage) {
                 sink.complete();
             }
@@ -235,20 +256,23 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
         return new IllegalStateException("Azure Resource Graph returned HTTP %d for '%s'. %s Details: %s".formatted(status, scopeName, advice, e.getMessage()), e);
     }
 
-    private static List<CloudResource> toResources(Object data) {
+    private static List<Map<?, ?>> rows(Object data) {
         if (data == null) {
             return List.of();
         }
         if (!(data instanceof List<?> rows)) {
             throw new IllegalStateException("Azure Resource Graph returned an unexpected result format, expected an array of objects.");
         }
-        return rows.stream().map(Fetch::toResource).toList();
+        return rows.stream().<Map<?, ?>> map(row ->
+        {
+            if (!(row instanceof Map<?, ?> columns)) {
+                throw new IllegalStateException("Azure Resource Graph returned a row that is not an object.");
+            }
+            return columns;
+        }).toList();
     }
 
-    private static CloudResource toResource(Object row) {
-        if (!(row instanceof Map<?, ?> columns)) {
-            throw new IllegalStateException("Azure Resource Graph returned a row that is not an object.");
-        }
+    private static CloudResource toResource(Map<?, ?> columns) {
         var id = text(columns.get("id"));
         if (id == null) {
             throw new IllegalStateException("Azure Resource Graph returned a resource without an id.");
@@ -275,13 +299,16 @@ public class Fetch extends AbstractAzureIdentityConnection implements RunnableTa
             .build();
     }
 
+    // Group rules match the group row only: the resources inside a default group are judged on their own.
     static boolean isDefault(CloudResource resource) {
-        var resourceGroup = lowerCase(text(resource.getProperties().get("resourceGroup")));
         var name = lowerCase(resource.getName());
-        return "networkwatcherrg".equals(resourceGroup)
-            || ("microsoft.network/networkwatchers".equals(resource.getType()) && name != null && name.startsWith("networkwatcher_"))
-            || (resourceGroup != null && resourceGroup.startsWith("defaultresourcegroup-"))
-            || (RESOURCE_GROUP_TYPE.equals(resource.getType()) && text(resource.getProperties().get("managedBy")) != null);
+        if (name == null) {
+            return false;
+        }
+        if (RESOURCE_GROUP_TYPE.equals(resource.getType())) {
+            return name.equals("networkwatcherrg") || name.startsWith("defaultresourcegroup-") || text(resource.getProperties().get("managedBy")) != null;
+        }
+        return "microsoft.network/networkwatchers".equals(resource.getType()) && name.startsWith("networkwatcher_");
     }
 
     private static Map<String, String> tags(Object tags) {

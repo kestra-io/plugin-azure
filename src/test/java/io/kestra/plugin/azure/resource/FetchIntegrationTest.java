@@ -1,9 +1,11 @@
 package io.kestra.plugin.azure.resource;
 
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import com.azure.core.credential.AccessToken;
 import com.azure.core.credential.TokenCredential;
+import com.azure.core.http.netty.NettyAsyncHttpClientBuilder;
 import com.azure.core.management.AzureEnvironment;
 import com.azure.core.management.profile.AzureProfile;
 import com.azure.resourcemanager.resourcegraph.ResourceGraphManager;
@@ -29,6 +32,7 @@ import io.kestra.plugin.azure.AbstractFlociTest;
 import io.kestra.plugin.cloudproviders.shared.CloudResource;
 import io.kestra.plugin.cloudproviders.shared.ResourceFetchOutput;
 
+import io.netty.handler.ssl.SslContextBuilder;
 import jakarta.inject.Inject;
 import reactor.core.publisher.Mono;
 
@@ -105,8 +109,17 @@ class FetchIntegrationTest extends AbstractFlociTest {
     private static ResourceFetchOutput run(RunContext runContext, Fetch task) throws Exception {
         var environment = new AzureEnvironment(Map.of("resourceManagerEndpointUrl", "%s/".formatted(floci.getHttpsEndpoint())));
         TokenCredential credential = request -> Mono.just(new AccessToken("floci", OffsetDateTime.now().plusHours(1)));
+        // An own trusted client: Reactor Netty caches its default TLS context, so the JVM trust properties set by AbstractFlociTest come too late when an earlier test made an HTTPS call.
+        var sslContext = SslContextBuilder.forClient()
+            .trustManager(new ByteArrayInputStream(floci.getTlsCertificate().getBytes(StandardCharsets.UTF_8)))
+            .build();
+        var httpClient = new NettyAsyncHttpClientBuilder(reactor.netty.http.client.HttpClient.create().secure(spec -> spec.sslContext(sslContext))).build();
         var spied = spy(task);
-        doReturn(ResourceGraphManager.authenticate(credential, new AzureProfile(floci.getTenantId(), floci.getSubscriptionId(), environment)))
+        doReturn(
+            ResourceGraphManager.configure()
+                .withHttpClient(httpClient)
+                .authenticate(credential, new AzureProfile(floci.getTenantId(), floci.getSubscriptionId(), environment))
+        )
             .when(spied)
             .resourceGraph(any());
         return spied.run(runContext);

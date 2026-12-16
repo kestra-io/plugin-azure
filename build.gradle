@@ -179,7 +179,7 @@ dependencies {
     testImplementation group: "io.kestra", name: "indexer", version: kestraVersion
 
     // Floci Azure emulator (Blob, Table, Cosmos DB, Event Hubs) for integration tests
-    testImplementation "io.floci:testcontainers-floci-az:2.17.0"
+    testImplementation "io.floci:testcontainers-floci-az:2.18.0"
 
     // test
     testImplementation "org.junit.jupiter:junit-jupiter-engine"

@@ -113,8 +113,8 @@ dependencies {
     // Shared kernel library
     implementation 'io.kestra.plugin:plugin-azure-lib:1.3.1'
 
-    // Shared resource Fetch contract (AWS, GCP, Azure), pinned to the release once published
-    api 'io.kestra.plugin:plugin-cloud-providers-lib:1.0.0-SNAPSHOT'
+    // Shared resource Fetch contract (AWS, GCP, Azure)
+    api 'io.kestra.plugin:plugin-cloud-providers-lib:1.0.0'
 
     // Azure HorizonDB (PostgreSQL wire protocol + Entra ID auth extension)
     implementation "org.postgresql:postgresql:42.7.15"

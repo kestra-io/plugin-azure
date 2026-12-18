@@ -20,6 +20,7 @@ import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.client.AzureProxies;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -83,6 +84,11 @@ public class NewModelVersionTrigger extends AbstractTrigger implements PollingTr
     @ToString.Exclude
     private Property<String> clientSecret;
 
+    @Schema(title = FederatedCredentialService.FEDERATED_TOKEN_TITLE, description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION)
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    private Property<String> federatedToken;
+
     @Schema(title = "PEM-encoded certificate content for client authentication")
     @PluginProperty(secret = true, group = "advanced")
     @ToString.Exclude
@@ -143,6 +149,7 @@ public class NewModelVersionTrigger extends AbstractTrigger implements PollingTr
             .tenantId(this.tenantId)
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
+            .federatedToken(this.federatedToken)
             .pemCertificate(this.pemCertificate)
             .proxy(this.proxy)
             .subscriptionId(this.subscriptionId)

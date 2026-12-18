@@ -5,10 +5,13 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import com.azure.core.credential.TokenCredential;
 import com.azure.core.management.profile.AzureProfile;
+import com.azure.core.util.Context;
+import com.azure.identity.ClientAssertionCredential;
 import com.azure.resourcemanager.logic.LogicManager;
 import com.azure.resourcemanager.logic.models.WorkflowRuns;
 import com.azure.resourcemanager.logic.models.WorkflowStatus;
@@ -18,12 +21,14 @@ import io.kestra.core.models.conditions.ConditionContext;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.StatefulTriggerInterface;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
 
 import jakarta.inject.Inject;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -100,5 +105,36 @@ class TriggerTest {
 
             assertThat(execution.isEmpty(), is(true));
         }
+    }
+
+    @Test
+    void shouldForwardFederatedTokenToInnerTask() throws Exception {
+        var runs = mock(WorkflowRuns.class);
+        when(runs.list("rg", "workflow", 25, null, Context.NONE))
+            .thenReturn(LogicAppsTestHelper.paged());
+        var manager = LogicAppsTestHelper.managerWithRuns(runs);
+
+        var trigger = Trigger.builder()
+            .id("trigger-%s".formatted(IdUtils.create()))
+            .type(Trigger.class.getName())
+            .tenantId(Property.ofValue("tenant"))
+            .clientId(Property.ofValue("client"))
+            .federatedToken(Property.ofValue("token"))
+            .subscriptionId(Property.ofValue("subscription"))
+            .resourceGroupName(Property.ofValue("rg"))
+            .workflowName(Property.ofValue("workflow"))
+            .stateKey(Property.ofValue("trigger-forward-%s".formatted(IdUtils.create())))
+            .interval(Duration.ofSeconds(60))
+            .build();
+        var context = TestsUtils.mockTrigger(runContextFactory, trigger);
+        var credential = ArgumentCaptor.forClass(TokenCredential.class);
+
+        try (MockedStatic<LogicManager> mockedStatic = mockStatic(LogicManager.class)) {
+            mockedStatic.when(() -> LogicManager.authenticate(credential.capture(), any(AzureProfile.class))).thenReturn(manager);
+
+            trigger.evaluate(context.getKey(), context.getValue().context());
+        }
+
+        assertInstanceOf(ClientAssertionCredential.class, credential.getValue());
     }
 }

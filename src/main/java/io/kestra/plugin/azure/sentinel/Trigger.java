@@ -28,6 +28,7 @@ import io.kestra.core.storages.kv.KVStore;
 import io.kestra.core.storages.kv.KVValueAndMetadata;
 import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureIdentityConnectionInterface;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -88,6 +89,11 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
     protected Property<String> clientSecret;
+
+    @Schema(title = FederatedCredentialService.FEDERATED_TOKEN_TITLE, description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION)
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    protected Property<String> federatedToken;
 
     @Schema(title = "PEM certificate")
     @PluginProperty(secret = true, group = "connection")
@@ -217,7 +223,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var rFilter = runContext.render(filter).as(String.class).orElse(null);
         var incidents = ListIncidents.builder()
             .id(id).type(ListIncidents.class.getName())
-            .tenantId(tenantId).clientId(clientId).clientSecret(clientSecret).pemCertificate(pemCertificate).proxy(proxy)
+            .tenantId(tenantId).clientId(clientId).clientSecret(clientSecret).pemCertificate(pemCertificate).federatedToken(federatedToken).proxy(proxy)
             .subscriptionId(subscriptionId).resourceGroup(resourceGroup).workspaceName(workspaceName)
             .armEndpoint(armEndpoint).severities(severities).statuses(statuses).top(top).build();
         var poll = poll(previous, Instant.now(), rInitialLookback, rMaxIncidents, rFilter, (pollFilter, consumer) -> incidents.incidentPages(runContext, pollFilter, ORDER, consumer));

@@ -33,6 +33,7 @@ import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureIdentityConnectionInterface;
 import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -124,6 +125,12 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> clientSecret;
 
+    @Schema(title = FederatedCredentialService.FEDERATED_TOKEN_TITLE, description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    protected Property<String> federatedToken;
+
     @Schema(
         title = "PEM certificate",
         description = """
@@ -152,6 +159,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
         var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
 
         if (StringUtils.isNotBlank(rClientSecret)) {
+            FederatedCredentialService.warnIfIgnored(runContext, this.federatedToken, "clientSecret");
             runContext.logger().debug("Azure DevOps authentication using Client Secret Credentials");
             var secretBuilder = new ClientSecretCredentialBuilder()
                 .tenantId(rTenantId)
@@ -161,6 +169,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
             return secretBuilder.build();
         }
         if (StringUtils.isNotBlank(rPemCert)) {
+            FederatedCredentialService.warnIfIgnored(runContext, this.federatedToken, "pemCertificate");
             runContext.logger().debug("Azure DevOps authentication using Client Certificate Credentials");
             var certificateBuilder = new ClientCertificateCredentialBuilder()
                 .tenantId(rTenantId)
@@ -168,6 +177,10 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
                 .pemCertificate(new ByteArrayInputStream(rPemCert.getBytes(StandardCharsets.UTF_8)));
             httpClient.ifPresent(client -> certificateBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
             return certificateBuilder.build();
+        }
+        if (this.federatedToken != null) {
+            runContext.logger().debug("Azure DevOps authentication using Federated Token Credentials");
+            return FederatedCredentialService.credential(runContext, this.federatedToken, rTenantId, rClientId, httpClient);
         }
         runContext.logger().debug("Azure DevOps authentication using Default Azure Credentials");
         var builder = new DefaultAzureCredentialBuilder();
@@ -200,6 +213,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
     protected String getAuthorizationHeader(RunContext runContext, URI uri) throws Exception {
         var rPat = runContext.render(this.personalAccessToken).as(String.class).orElse(null);
         if (rPat != null && !rPat.isBlank()) {
+            FederatedCredentialService.warnIfIgnored(runContext, this.federatedToken, "personalAccessToken");
             var token = ":" + rPat;
             return "Basic " + Base64.getEncoder().encodeToString(token.getBytes(StandardCharsets.UTF_8));
         }

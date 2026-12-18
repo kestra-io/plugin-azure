@@ -24,6 +24,8 @@ import io.kestra.core.models.triggers.TriggerContext;
 import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.horizondb.AbstractHorizonDb;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -87,11 +89,11 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection")
     protected Property<String> database;
 
-    @Schema(title = "Username", description = "Required unless useEntraId is true and the Entra ID token carries the identity.")
+    @Schema(title = "Username", description = "Required unless useEntraId is true and the Entra ID token carries the identity. With federatedToken, set it to the Entra principal name.")
     @PluginProperty(group = "connection")
     protected Property<String> username;
 
-    @Schema(title = "Password", description = "Required unless useEntraId is true.")
+    @Schema(title = "Password", description = "Required unless useEntraId is true or federatedToken is set.")
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
     protected Property<String> password;
@@ -104,11 +106,17 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection")
     protected Property<Boolean> useEntraId = Property.ofValue(false);
 
-    @Schema(title = "Azure tenant id", description = "Used with clientId/clientSecret for service principal authentication when useEntraId is true. Ignored otherwise.")
+    @Schema(
+        title = "Azure tenant id",
+        description = "Used with clientId/clientSecret for service principal authentication when useEntraId is true, or with clientId and federatedToken. Ignored otherwise."
+    )
     @PluginProperty(group = "connection")
     protected Property<String> tenantId;
 
-    @Schema(title = "Azure client id", description = "Used with tenantId/clientSecret for service principal authentication when useEntraId is true. Ignored otherwise.")
+    @Schema(
+        title = "Azure client id",
+        description = "Used with tenantId/clientSecret for service principal authentication when useEntraId is true, or with tenantId and federatedToken. Ignored otherwise."
+    )
     @PluginProperty(group = "connection")
     protected Property<String> clientId;
 
@@ -116,6 +124,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
     protected Property<String> clientSecret;
+
+    @Schema(
+        title = FederatedCredentialService.FEDERATED_TOKEN_TITLE,
+        description = AbstractHorizonDb.FEDERATED_TOKEN_DESCRIPTION
+    )
+    @PluginProperty(secret = true, group = "connection")
+    @ToString.Exclude
+    protected Property<String> federatedToken;
 
     @Schema(title = "Require TLS", description = "When true (the default), each poll's connection is rejected unless it is encrypted (`sslmode=require`).")
     @Builder.Default
@@ -221,6 +237,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .tenantId(this.tenantId)
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
+            .federatedToken(this.federatedToken)
             .ssl(this.ssl)
             .statusFilter(Property.ofValue(targetStatus))
             .fetchType(Property.ofValue(FetchType.FETCH))

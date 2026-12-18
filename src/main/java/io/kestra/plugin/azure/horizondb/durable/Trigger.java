@@ -89,11 +89,11 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection")
     protected Property<String> database;
 
-    @Schema(title = "Username", description = "Required unless useEntraId is true and the Entra ID token carries the identity.")
+    @Schema(title = "Username", description = "Required unless useEntraId is true and the Entra ID token carries the identity. With federatedToken, set it to the Entra principal name.")
     @PluginProperty(group = "connection")
     protected Property<String> username;
 
-    @Schema(title = "Password", description = "Required unless useEntraId is true.")
+    @Schema(title = "Password", description = "Required unless useEntraId is true or federatedToken is set.")
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
     protected Property<String> password;
@@ -106,11 +106,17 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection")
     protected Property<Boolean> useEntraId = Property.ofValue(false);
 
-    @Schema(title = "Azure tenant id", description = "Used with clientId/clientSecret for service principal authentication when useEntraId is true. Ignored otherwise.")
+    @Schema(
+        title = "Azure tenant id",
+        description = "Used with clientId/clientSecret for service principal authentication when useEntraId is true, or with clientId and federatedToken. Ignored otherwise."
+    )
     @PluginProperty(group = "connection")
     protected Property<String> tenantId;
 
-    @Schema(title = "Azure client id", description = "Used with tenantId/clientSecret for service principal authentication when useEntraId is true. Ignored otherwise.")
+    @Schema(
+        title = "Azure client id",
+        description = "Used with tenantId/clientSecret for service principal authentication when useEntraId is true, or with tenantId and federatedToken. Ignored otherwise."
+    )
     @PluginProperty(group = "connection")
     protected Property<String> clientId;
 

@@ -213,6 +213,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
     protected String getAuthorizationHeader(RunContext runContext, URI uri) throws Exception {
         var rPat = runContext.render(this.personalAccessToken).as(String.class).orElse(null);
         if (rPat != null && !rPat.isBlank()) {
+            FederatedCredentialService.warnIfIgnored(runContext, this.federatedToken, "personalAccessToken");
             var token = ":" + rPat;
             return "Basic " + Base64.getEncoder().encodeToString(token.getBytes(StandardCharsets.UTF_8));
         }

@@ -13,6 +13,7 @@ import io.kestra.core.utils.TestsUtils;
 import jakarta.inject.Inject;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @KestraTest
 class TriggerFederatedTokenTest {
@@ -35,6 +36,8 @@ class TriggerFederatedTokenTest {
             .build();
         var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 
-        assertThrows(IllegalArgumentException.class, () -> trigger.evaluate(context.getKey(), context.getValue().context()));
+        var e = assertThrows(IllegalArgumentException.class, () -> trigger.evaluate(context.getKey(), context.getValue().context()));
+
+        assertTrue(e.getMessage().contains("federatedToken"), e.getMessage());
     }
 }

@@ -7,18 +7,19 @@ import com.azure.messaging.servicebus.ServiceBusClientBuilder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AbstractAzureIdentityConnection;
 import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
-import io.kestra.core.models.annotations.PluginProperty;
 
 @SuperBuilder
 @ToString
@@ -78,6 +79,7 @@ public abstract class AbstractServiceBusTask extends AbstractAzureIdentityConnec
     protected ServiceBusClientBuilder applyAuth(RunContext runContext, ServiceBusClientBuilder serviceBusClientBuilder) throws IllegalVariableEvaluationException {
         Optional<String> rConnectionString = runContext.render(this.connectionString).as(String.class);
         if (rConnectionString.isPresent()) {
+            FederatedCredentialService.warnIfIgnored(runContext, this.federatedToken, "connectionString");
             serviceBusClientBuilder.connectionString(rConnectionString.get());
         } else {
             String rNamespace = runContext.render(this.fullyQualifiedNamespace).as(String.class)

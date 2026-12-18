@@ -1,6 +1,7 @@
 package io.kestra.plugin.azure.monitoring;
 
 import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -13,6 +14,7 @@ import io.kestra.core.utils.TestsUtils;
 import jakarta.inject.Inject;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @KestraTest
 class TriggerFederatedTokenTest {
@@ -29,14 +31,16 @@ class TriggerFederatedTokenTest {
             .clientId(Property.ofValue("client"))
             .federatedToken(Property.ofValue(" "))
             .endpoint(Property.ofValue("https://management.azure.com"))
-            .resourceIds(Property.ofValue(java.util.List.of("res")))
-            .metricNames(Property.ofValue(java.util.List.of("Percentage CPU")))
+            .resourceIds(Property.ofValue(List.of("res")))
+            .metricNames(Property.ofValue(List.of("Percentage CPU")))
             .metricsNamespace(Property.ofValue("Microsoft.Compute/virtualMachines"))
-            .aggregations(Property.ofValue(java.util.List.of("Average")))
+            .aggregations(Property.ofValue(List.of("Average")))
             .interval(Duration.ofSeconds(60))
             .build();
         var context = TestsUtils.mockTrigger(runContextFactory, trigger);
 
-        assertThrows(IllegalArgumentException.class, () -> trigger.evaluate(context.getKey(), context.getValue().context()));
+        var e = assertThrows(IllegalArgumentException.class, () -> trigger.evaluate(context.getKey(), context.getValue().context()));
+
+        assertTrue(e.getMessage().contains("federatedToken"), e.getMessage());
     }
 }

@@ -14,10 +14,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.azure.core.credential.TokenCredential;
 import com.azure.core.credential.TokenRequestContext;
 
 import io.kestra.core.models.annotations.PluginProperty;
@@ -53,7 +53,7 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
     public static final String FEDERATED_TOKEN_DESCRIPTION = """
         OIDC token exchanged for an Entra access token (workload identity federation), which is then used as the database password, so `username` must be the Entra principal name.
         Requires `tenantId` and `clientId`, and a federated credential on the app registration or managed identity with the audience `api://AzureADTokenExchange`.
-        Takes precedence over `useEntraId` unless `clientSecret` is set. `oidcToken()` does not work in triggers, which need a token rotated outside Kestra.
+        Takes precedence over `useEntraId` unless `useEntraId` is true and `clientSecret` is set. `password` is ignored. `oidcToken()` does not work in triggers, which need a token rotated outside Kestra.
         """;
     private static final String POSTGRES_ENTRA_SCOPE = "https://ossrdbms-aad.database.windows.net/.default";
     private static final String ENTRA_ID_AUTH_PLUGIN = "com.azure.identity.extensions.jdbc.postgresql.AzurePostgresqlAuthenticationPlugin";
@@ -83,14 +83,14 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
 
     @Schema(
         title = "Username",
-        description = "Required unless useEntraId is true and the Entra ID token carries the identity."
+        description = "Required unless useEntraId is true and the Entra ID token carries the identity. With federatedToken, set it to the Entra principal name."
     )
     @PluginProperty(group = "connection")
     private Property<String> username;
 
     @Schema(
         title = "Password",
-        description = "Required unless useEntraId is true."
+        description = "Required unless useEntraId is true or federatedToken is set."
     )
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
@@ -106,14 +106,14 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
 
     @Schema(
         title = "Azure tenant id",
-        description = "Used with clientId/clientSecret for service principal authentication when useEntraId is true. Ignored otherwise."
+        description = "Used with clientId/clientSecret for service principal authentication when useEntraId is true, or with clientId and federatedToken. Ignored otherwise."
     )
     @PluginProperty(group = "connection")
     private Property<String> tenantId;
 
     @Schema(
         title = "Azure client id",
-        description = "Used with tenantId/clientSecret for service principal authentication when useEntraId is true. Ignored otherwise."
+        description = "Used with tenantId/clientSecret for service principal authentication when useEntraId is true, or with tenantId and federatedToken. Ignored otherwise."
     )
     @PluginProperty(group = "connection")
     private Property<String> clientId;
@@ -167,19 +167,23 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
         String rDatabase = runContext.render(database).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("database is required"));
         boolean rUseEntraId = runContext.render(useEntraId).as(Boolean.class).orElse(false);
-        var rClientSecret = runContext.render(clientSecret).as(String.class).orElse(null);
+        var rUsername = runContext.render(username).as(String.class).orElse(null);
         var rPassword = runContext.render(password).as(String.class).orElse(null);
+        var rTenantId = runContext.render(tenantId).as(String.class).orElse(null);
+        var rClientId = runContext.render(clientId).as(String.class).orElse(null);
+        var rClientSecret = runContext.render(clientSecret).as(String.class).orElse(null);
         if (federatedToken != null) {
-            if (rClientSecret != null) {
+            if (rUseEntraId && StringUtils.isNotBlank(rClientSecret)) {
                 FederatedCredentialService.warnIfIgnored(runContext, federatedToken, "clientSecret");
             } else {
-                var credential = FederatedCredentialService.credential(
-                    runContext, federatedToken,
-                    runContext.render(tenantId).as(String.class).orElse(null),
-                    runContext.render(clientId).as(String.class).orElse(null),
-                    Optional.empty()
-                );
-                rPassword = accessTokenAsPassword(credential);
+                if (StringUtils.isBlank(rUsername)) {
+                    throw new IllegalArgumentException("federatedToken requires username set to the Entra principal name.");
+                }
+                if (rPassword != null) {
+                    runContext.logger().warn("password is ignored because federatedToken is set.");
+                }
+                var credential = FederatedCredentialService.credential(runContext, federatedToken, rTenantId, rClientId, Optional.empty());
+                rPassword = credential.getTokenSync(new TokenRequestContext().addScopes(POSTGRES_ENTRA_SCOPE)).getToken();
                 rUseEntraId = false;
             }
         }
@@ -194,11 +198,11 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
 
         Properties props = buildConnectionProperties(
             rSsl,
-            runContext.render(username).as(String.class).orElse(null),
+            rUsername,
             rUseEntraId,
             rPassword,
-            runContext.render(tenantId).as(String.class).orElse(null),
-            runContext.render(clientId).as(String.class).orElse(null),
+            rTenantId,
+            rClientId,
             rClientSecret
         );
 
@@ -211,10 +215,6 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
         } finally {
             this.runningConnection = null;
         }
-    }
-
-    static String accessTokenAsPassword(TokenCredential credential) {
-        return credential.getTokenSync(new TokenRequestContext().addScopes(POSTGRES_ENTRA_SCOPE)).getToken();
     }
 
     /**

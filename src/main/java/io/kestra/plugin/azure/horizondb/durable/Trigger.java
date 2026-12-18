@@ -24,6 +24,7 @@ import io.kestra.core.models.triggers.TriggerContext;
 import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -116,6 +117,15 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
     protected Property<String> clientSecret;
+
+    @Schema(
+        title = FederatedCredentialService.FEDERATED_TOKEN_TITLE,
+        description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION
+            + "The Entra access token it yields is used as the database password, so `username` must be the Entra principal name. Takes precedence over `useEntraId` unless `clientSecret` is set."
+    )
+    @PluginProperty(secret = true, group = "connection")
+    @ToString.Exclude
+    protected Property<String> federatedToken;
 
     @Schema(title = "Require TLS", description = "When true (the default), each poll's connection is rejected unless it is encrypted (`sslmode=require`).")
     @Builder.Default
@@ -221,6 +231,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .tenantId(this.tenantId)
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
+            .federatedToken(this.federatedToken)
             .ssl(this.ssl)
             .statusFilter(Property.ofValue(targetStatus))
             .fetchType(Property.ofValue(FetchType.FETCH))

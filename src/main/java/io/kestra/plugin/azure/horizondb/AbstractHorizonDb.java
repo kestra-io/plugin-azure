@@ -11,10 +11,14 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.azure.core.credential.TokenCredential;
+import com.azure.core.credential.TokenRequestContext;
 
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
@@ -22,6 +26,7 @@ import io.kestra.core.models.tasks.Output;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -45,6 +50,7 @@ import lombok.experimental.SuperBuilder;
 public abstract class AbstractHorizonDb<T extends Output> extends Task implements RunnableTask<T> {
     private static final Logger log = LoggerFactory.getLogger(AbstractHorizonDb.class);
 
+    private static final String POSTGRES_ENTRA_SCOPE = "https://ossrdbms-aad.database.windows.net/.default";
     private static final String ENTRA_ID_AUTH_PLUGIN = "com.azure.identity.extensions.jdbc.postgresql.AzurePostgresqlAuthenticationPlugin";
 
     @Schema(
@@ -116,6 +122,15 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
     private Property<String> clientSecret;
 
     @Schema(
+        title = FederatedCredentialService.FEDERATED_TOKEN_TITLE,
+        description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION
+            + "The Entra access token it yields is used as the database password, so `username` must be the Entra principal name. Takes precedence over `useEntraId` unless `clientSecret` is set."
+    )
+    @PluginProperty(secret = true, group = "connection")
+    @ToString.Exclude
+    private Property<String> federatedToken;
+
+    @Schema(
         title = "Require TLS",
         description = "When true (the default), the connection is rejected unless it is encrypted (`sslmode=require`). Set to false only for local development against a non-TLS instance."
     )
@@ -148,6 +163,22 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
         String rDatabase = runContext.render(database).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("database is required"));
         boolean rUseEntraId = runContext.render(useEntraId).as(Boolean.class).orElse(false);
+        var rClientSecret = runContext.render(clientSecret).as(String.class).orElse(null);
+        var rPassword = runContext.render(password).as(String.class).orElse(null);
+        if (federatedToken != null) {
+            if (rClientSecret != null) {
+                FederatedCredentialService.warnIfIgnored(runContext, federatedToken, "clientSecret");
+            } else {
+                var credential = FederatedCredentialService.credential(
+                    runContext, federatedToken,
+                    runContext.render(tenantId).as(String.class).orElse(null),
+                    runContext.render(clientId).as(String.class).orElse(null),
+                    Optional.empty()
+                );
+                rPassword = accessTokenAsPassword(credential);
+                rUseEntraId = false;
+            }
+        }
         boolean rSsl = runContext.render(ssl).as(Boolean.class).orElse(true);
 
         String url;
@@ -161,10 +192,10 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
             rSsl,
             runContext.render(username).as(String.class).orElse(null),
             rUseEntraId,
-            runContext.render(password).as(String.class).orElse(null),
+            rPassword,
             runContext.render(tenantId).as(String.class).orElse(null),
             runContext.render(clientId).as(String.class).orElse(null),
-            runContext.render(clientSecret).as(String.class).orElse(null)
+            rClientSecret
         );
 
         // The org.postgresql driver self-registers with java.sql.DriverManager via the standard
@@ -176,6 +207,10 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
         } finally {
             this.runningConnection = null;
         }
+    }
+
+    static String accessTokenAsPassword(TokenCredential credential) {
+        return credential.getTokenSync(new TokenRequestContext().addScopes(POSTGRES_ENTRA_SCOPE)).getToken();
     }
 
     /**

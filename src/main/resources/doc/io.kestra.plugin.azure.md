@@ -1,6 +1,6 @@
 # How to use the Azure plugin
 
-Tasks support service principal, certificate, `DefaultAzureCredential`, shared key, and SAS token authentication depending on the service.
+Tasks support service principal, certificate, federated token, `DefaultAzureCredential`, shared key, and SAS token authentication depending on the service.
 
 ## Authentication
 
@@ -28,9 +28,9 @@ Instead of a long-lived secret, you can exchange a short-lived OIDC token from a
 - `clientId`
 - `federatedToken`: OIDC token issued by the external identity provider.
 
-Configure a [federated identity credential](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation) on the app registration or user-assigned managed identity, with the audience `api://AzureADTokenExchange`. It is used only when neither `clientSecret` nor `pemCertificate` is set. Not supported by `horizondb` or the `storage.blob`, `storage.adls`, `storage.table` and `eventhubs` packages.
+Configure a [federated identity credential](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation) on the app registration or user-assigned managed identity, with the audience `api://AzureADTokenExchange`. It is used only when neither `clientSecret` nor `pemCertificate` is set. Not supported by the `storage.blob`, `storage.adls`, `storage.table` and `eventhubs` packages.
 
-In tasks, use `{{ oidcToken(audience='api://AzureADTokenExchange') }}` (Kestra Enterprise 2.1+). The token is rendered again on each refresh, so long-running tasks keep working. `oidcToken()` is not available in triggers, which need a token rotated outside Kestra, for example a secret.
+In tasks, use `{{ oidcToken(audience='api://AzureADTokenExchange') }}` (Kestra Enterprise 2.1+). The token is rendered again on each refresh, so long-running tasks keep working. `oidcToken()` is not available in triggers, which need a token rotated outside Kestra, for example a secret. In `horizondb` the resulting Entra token is used as the database password, so `username` must be the Entra principal name.
 
 ### 4. Default Azure Credentials
 If no client secret, certificate or federated token is defined, the [DefaultAzureCredential](https://learn.microsoft.com/en-us/java/api/overview/azure/identity-readme?view=azure-java-stable#defaultazurecredential) chain will be used. This includes:

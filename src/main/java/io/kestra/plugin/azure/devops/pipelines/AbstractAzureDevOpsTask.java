@@ -159,6 +159,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
         var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
 
         if (StringUtils.isNotBlank(rClientSecret)) {
+            FederatedCredentialService.warnIfIgnored(runContext, this.federatedToken, "clientSecret");
             runContext.logger().debug("Azure DevOps authentication using Client Secret Credentials");
             var secretBuilder = new ClientSecretCredentialBuilder()
                 .tenantId(rTenantId)
@@ -168,6 +169,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
             return secretBuilder.build();
         }
         if (StringUtils.isNotBlank(rPemCert)) {
+            FederatedCredentialService.warnIfIgnored(runContext, this.federatedToken, "pemCertificate");
             runContext.logger().debug("Azure DevOps authentication using Client Certificate Credentials");
             var certificateBuilder = new ClientCertificateCredentialBuilder()
                 .tenantId(rTenantId)

@@ -45,6 +45,7 @@ final class AiFoundryCredentials {
                 return FederatedCredentialService.credential(runContext, federatedToken, rTenantId, rClientId, httpClient);
             }
 
+            FederatedCredentialService.warnIfIgnored(runContext, federatedToken, "clientSecret");
             var secretBuilder = new ClientSecretCredentialBuilder()
                 .tenantId(rTenantId)
                 .clientId(rClientId)

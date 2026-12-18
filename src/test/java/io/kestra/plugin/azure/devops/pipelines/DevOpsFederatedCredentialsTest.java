@@ -43,7 +43,7 @@ class DevOpsFederatedCredentialsTest {
 
     private static Get task(Property<String> federatedToken, Property<String> clientSecret) {
         return Get.builder()
-            .id("get-" + IdUtils.create())
+            .id("get-%s".formatted(IdUtils.create()))
             .type(Get.class.getName())
             .tenantId(Property.ofValue("tenant"))
             .clientId(Property.ofValue("client"))

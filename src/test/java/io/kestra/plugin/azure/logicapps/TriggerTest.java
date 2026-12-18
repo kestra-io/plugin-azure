@@ -104,10 +104,10 @@ class TriggerTest {
 
     @Test
     void shouldForwardFederatedTokenToInnerTask() throws Exception {
-        WorkflowRuns runs = mock(WorkflowRuns.class);
+        var runs = mock(WorkflowRuns.class);
         when(runs.list("rg", "workflow", 25, null, com.azure.core.util.Context.NONE))
             .thenReturn(LogicAppsTestHelper.paged());
-        LogicManager manager = LogicAppsTestHelper.managerWithRuns(runs);
+        var manager = LogicAppsTestHelper.managerWithRuns(runs);
 
         var trigger = io.kestra.plugin.azure.logicapps.Trigger.builder()
             .id("trigger")
@@ -118,7 +118,7 @@ class TriggerTest {
             .subscriptionId(Property.ofValue("subscription"))
             .resourceGroupName(Property.ofValue("rg"))
             .workflowName(Property.ofValue("workflow"))
-            .stateKey(Property.ofValue("trigger-forward-" + io.kestra.core.utils.IdUtils.create()))
+            .stateKey(Property.ofValue("trigger-forward-%s".formatted(io.kestra.core.utils.IdUtils.create())))
             .interval(Duration.ofSeconds(60))
             .build();
         var context = TestsUtils.mockTrigger(runContextFactory, trigger);

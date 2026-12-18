@@ -11,6 +11,7 @@ import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 final class AiFoundryCredentials {
     private AiFoundryCredentials() {
@@ -21,20 +22,27 @@ final class AiFoundryCredentials {
         Optional<HttpClient> httpClient,
         Property<String> tenantId,
         Property<String> clientId,
-        Property<String> clientSecret) throws IllegalVariableEvaluationException {
+        Property<String> clientSecret,
+        Property<String> federatedToken) throws IllegalVariableEvaluationException {
         String renderedTenantId = render(runContext, tenantId);
         String renderedClientId = render(runContext, clientId);
         String renderedClientSecret = render(runContext, clientSecret);
+        String renderedFederatedToken = render(runContext, federatedToken);
 
         boolean hasTenantId = hasText(renderedTenantId);
         boolean hasClientId = hasText(renderedClientId);
         boolean hasClientSecret = hasText(renderedClientSecret);
+        boolean hasFederatedToken = hasText(renderedFederatedToken);
 
-        if (hasTenantId || hasClientId || hasClientSecret) {
-            if (!hasTenantId || !hasClientId || !hasClientSecret) {
+        if (hasTenantId || hasClientId || hasClientSecret || hasFederatedToken) {
+            if (!hasTenantId || !hasClientId || (!hasClientSecret && !hasFederatedToken)) {
                 throw new IllegalArgumentException(
-                    "tenantId, clientId, and clientSecret must all be set to use service principal authentication."
+                    "tenantId, clientId, and either clientSecret or federatedToken must all be set to use service principal authentication."
                 );
+            }
+
+            if (!hasClientSecret) {
+                return FederatedCredentialService.credential(runContext, federatedToken, renderedTenantId, renderedClientId, httpClient);
             }
 
             var secretBuilder = new ClientSecretCredentialBuilder()

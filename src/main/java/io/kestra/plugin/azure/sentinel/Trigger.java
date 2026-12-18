@@ -89,6 +89,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @ToString.Exclude
     protected Property<String> clientSecret;
 
+    @Schema(
+        title = "Federated token",
+        description = "OIDC token from an external identity provider, exchanged for an Entra access token (workload identity federation). Requires tenantId and clientId. Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    protected Property<String> federatedToken;
+
     @Schema(title = "PEM certificate")
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
@@ -217,7 +225,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var rFilter = runContext.render(filter).as(String.class).orElse(null);
         var incidents = ListIncidents.builder()
             .id(id).type(ListIncidents.class.getName())
-            .tenantId(tenantId).clientId(clientId).clientSecret(clientSecret).pemCertificate(pemCertificate).proxy(proxy)
+            .tenantId(tenantId).clientId(clientId).clientSecret(clientSecret).pemCertificate(pemCertificate).federatedToken(federatedToken).proxy(proxy)
             .subscriptionId(subscriptionId).resourceGroup(resourceGroup).workspaceName(workspaceName)
             .armEndpoint(armEndpoint).severities(severities).statuses(statuses).top(top).build();
         var poll = poll(previous, Instant.now(), rInitialLookback, rMaxIncidents, rFilter, (pollFilter, consumer) -> incidents.incidentPages(runContext, pollFilter, ORDER, consumer));

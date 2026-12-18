@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.azure.ai.projects.AIProjectClientBuilder;
-import com.azure.ai.projects.EvaluationsClient;
 import com.azure.ai.projects.models.Evaluation;
-import com.azure.core.credential.TokenCredential;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.util.BinaryData;
 
@@ -107,6 +105,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     private Property<String> clientSecret;
 
     @Schema(
+        title = "Azure federated token",
+        description = "OIDC token from an external identity provider, used with tenantId and clientId instead of clientSecret (workload identity federation). Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    private Property<String> federatedToken;
+
+    @Schema(
         title = AzureProxies.PROXY_TITLE,
         description = AzureProxies.PROXY_DESCRIPTION,
         example = AzureProxies.PROXY_EXAMPLE
@@ -161,7 +167,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .orElseThrow(() -> new IllegalArgumentException("endpoint is required"));
 
         var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
-        var credential = AiFoundryCredentials.tokenCredential(runContext, httpClient, tenantId, clientId, clientSecret);
+        var credential = AiFoundryCredentials.tokenCredential(runContext, httpClient, tenantId, clientId, clientSecret, federatedToken);
 
         var evalClientBuilder = new AIProjectClientBuilder()
             .endpoint(endpointStr)

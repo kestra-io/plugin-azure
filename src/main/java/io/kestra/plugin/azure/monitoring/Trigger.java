@@ -110,6 +110,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(secret = true, group = "connection")
     protected Property<String> clientSecret;
 
+    @Schema(
+        title = "Federated token",
+        description = "OIDC token from an external identity provider, exchanged for an Entra access token (workload identity federation). Requires tenantId and clientId. Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    protected Property<String> federatedToken;
+
     @Schema(title = "Azure subscription id")
     protected Property<String> subscriptionId;
 
@@ -170,6 +178,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .tenantId(this.tenantId)
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
+            .federatedToken(this.federatedToken)
             .proxy(this.proxy)
             .resourceIds(this.resourceIds)
             .metricNames(this.metricNames)

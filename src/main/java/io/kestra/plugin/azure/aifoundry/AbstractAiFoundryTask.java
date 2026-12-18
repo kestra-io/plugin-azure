@@ -60,6 +60,14 @@ public abstract class AbstractAiFoundryTask extends Task {
     protected Property<String> clientSecret;
 
     @Schema(
+        title = "Azure federated token",
+        description = "OIDC token from an external identity provider, used with tenantId and clientId instead of clientSecret (workload identity federation). Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    protected Property<String> federatedToken;
+
+    @Schema(
         title = AzureProxies.PROXY_TITLE,
         description = AzureProxies.PROXY_DESCRIPTION,
         example = AzureProxies.PROXY_EXAMPLE
@@ -103,6 +111,6 @@ public abstract class AbstractAiFoundryTask extends Task {
     protected TokenCredential getTokenCredential(RunContext runContext)
         throws IllegalVariableEvaluationException {
 
-        return AiFoundryCredentials.tokenCredential(runContext, proxyHttpClient(runContext), tenantId, clientId, clientSecret);
+        return AiFoundryCredentials.tokenCredential(runContext, proxyHttpClient(runContext), tenantId, clientId, clientSecret, federatedToken);
     }
 }

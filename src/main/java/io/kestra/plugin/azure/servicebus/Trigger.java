@@ -107,6 +107,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection", secret = true)
     private Property<String> clientSecret;
 
+    @Schema(
+        title = "Federated token",
+        description = "OIDC token from an external identity provider, exchanged for an Entra access token (workload identity federation). Requires tenantId and clientId. Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    private Property<String> federatedToken;
+
     @Schema(description = "PEM certificate content for certificate-based authentication")
     @PluginProperty(group = "advanced")
     private Property<String> pemCertificate;
@@ -143,6 +151,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .subscriptionName(subscriptionName)
             .clientId(clientId)
             .clientSecret(clientSecret)
+            .federatedToken(federatedToken)
             .tenantId(tenantId)
             .pemCertificate(pemCertificate)
             .subQueue(subQueue)

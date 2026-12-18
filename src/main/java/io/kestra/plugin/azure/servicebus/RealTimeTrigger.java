@@ -7,6 +7,7 @@ import com.azure.messaging.servicebus.models.SubQueue;
 import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
+import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.conditions.ConditionContext;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.property.Property;
@@ -24,7 +25,6 @@ import reactor.core.publisher.Mono;
 import static io.kestra.plugin.azure.servicebus.AbstractServiceBusTask.*;
 import static io.kestra.plugin.azure.servicebus.Consume.RECEIVE_MODE_DESCRIPTION;
 import static io.kestra.plugin.azure.servicebus.Consume.SUB_QUEUE_DESCRIPTION;
-import io.kestra.core.models.annotations.PluginProperty;
 
 @SuperBuilder
 @ToString
@@ -106,6 +106,14 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
     @PluginProperty(group = "connection", secret = true)
     private Property<String> clientSecret;
 
+    @Schema(
+        title = "Federated token",
+        description = "OIDC token from an external identity provider, exchanged for an Entra access token (workload identity federation). Requires tenantId and clientId. Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    private Property<String> federatedToken;
+
     @Schema
     @PluginProperty(group = "advanced")
     private Property<String> pemCertificate;
@@ -136,6 +144,7 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
             .subQueue(subQueue)
             .pemCertificate(pemCertificate)
             .clientSecret(clientSecret)
+            .federatedToken(federatedToken)
             .tenantId(tenantId)
             .proxy(proxy)
             .build();
@@ -143,7 +152,8 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
         var isPeekLock = consume.isPeekLock(runContext);
 
         var client = consume.getServiceBusReceiverClientBuilder(runContext).disableAutoComplete().buildAsyncClient();
-        return client.receiveMessages().concatMap(serviceBusMessage -> {
+        return client.receiveMessages().concatMap(serviceBusMessage ->
+        {
             Execution execution;
             try {
                 execution = TriggerService.generateRealtimeExecution(
@@ -160,14 +170,14 @@ public class RealTimeTrigger extends AbstractTrigger implements RealtimeTriggerI
                 if (!isPeekLock) {
                     return Flux.error(e);
                 }
-                return Consume.Settlement.ABANDON.apply(client, serviceBusMessage, runContext).thenMany(Flux.<Execution>error(e));
+                return Consume.Settlement.ABANDON.apply(client, serviceBusMessage, runContext).thenMany(Flux.<Execution> error(e));
             }
 
             if (!isPeekLock) {
                 return Flux.just(execution);
             }
 
-            return Mono.just(execution).concatWith(Consume.Settlement.COMPLETE.apply(client, serviceBusMessage, runContext).then(Mono.<Execution>empty()));
+            return Mono.just(execution).concatWith(Consume.Settlement.COMPLETE.apply(client, serviceBusMessage, runContext).then(Mono.<Execution> empty()));
         }).doFinally(signalType -> client.close());
     }
 }

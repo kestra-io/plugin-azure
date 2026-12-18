@@ -83,6 +83,14 @@ public class NewModelVersionTrigger extends AbstractTrigger implements PollingTr
     @ToString.Exclude
     private Property<String> clientSecret;
 
+    @Schema(
+        title = "Federated token",
+        description = "OIDC token from an external identity provider, exchanged for an Entra access token (workload identity federation). Requires tenantId and clientId. Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    private Property<String> federatedToken;
+
     @Schema(title = "PEM-encoded certificate content for client authentication")
     @PluginProperty(secret = true, group = "advanced")
     @ToString.Exclude
@@ -143,6 +151,7 @@ public class NewModelVersionTrigger extends AbstractTrigger implements PollingTr
             .tenantId(this.tenantId)
             .clientId(this.clientId)
             .clientSecret(this.clientSecret)
+            .federatedToken(this.federatedToken)
             .pemCertificate(this.pemCertificate)
             .proxy(this.proxy)
             .subscriptionId(this.subscriptionId)

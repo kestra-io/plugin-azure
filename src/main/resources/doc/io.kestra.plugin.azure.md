@@ -22,8 +22,16 @@ Alternatively, you can use a PEM certificate for authentication by specifying:
 
 This method is preferred over client secrets when enhanced security and certificate lifecycle management are required.
 
-### 3. Default Azure Credentials
-If no client secret or certificate is defined, the [DefaultAzureCredential](https://learn.microsoft.com/en-us/java/api/overview/azure/identity-readme?view=azure-java-stable#defaultazurecredential) chain will be used. This includes:
+### 3. Workload Identity Federation
+Instead of a long-lived secret, you can exchange a short-lived OIDC token from an external identity provider (GitHub Actions, GitLab, Kubernetes or any other IdP) for an Entra access token:
+- `tenantId`
+- `clientId`
+- `federatedToken`: OIDC token issued by the external identity provider.
+
+Configure a [federated identity credential](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation) on the app registration or user-assigned managed identity, with the issuer, subject and audience matching the token. The token is rendered again on every refresh, so long-running tasks and triggers keep working after the first token expires. It is used only when neither `clientSecret` nor `pemCertificate` is set. Not supported by `horizondb` or the `storage.blob`, `storage.adls`, `storage.table` and `eventhubs` packages.
+
+### 4. Default Azure Credentials
+If no client secret, certificate or federated token is defined, the [DefaultAzureCredential](https://learn.microsoft.com/en-us/java/api/overview/azure/identity-readme?view=azure-java-stable#defaultazurecredential) chain will be used. This includes:
 - Environment variables (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, etc.).
 - Managed identity for Azure resources (if the task is running on an Azure VM, App Service, etc.).
 - Azure CLI logged-in user.
@@ -31,7 +39,7 @@ If no client secret or certificate is defined, the [DefaultAzureCredential](http
 
 > ⚠️ In all cases, specifying `tenantId` is **required**.
 
-### 4. SAS Token or Shared Key Authentication
+### 5. SAS Token or Shared Key Authentication
 Some Azure services support alternate authentication modes:
 - **Shared Key**: use `sharedKeyAccountName` and `sharedKeyAccountAccessKey` for services like Azure Storage.
 - **SAS Token**: use `sasToken` for temporary delegated access to resources.

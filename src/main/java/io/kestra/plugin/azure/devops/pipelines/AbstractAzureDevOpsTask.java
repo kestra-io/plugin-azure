@@ -33,6 +33,7 @@ import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureIdentityConnectionInterface;
 import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -125,6 +126,15 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
     protected Property<String> clientSecret;
 
     @Schema(
+        title = "Federated token",
+        description = "OIDC token from an external identity provider, exchanged for an Entra access token (workload identity federation). Requires tenantId and clientId. Rendered again on every token refresh."
+    )
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    protected Property<String> federatedToken;
+
+    @Schema(
         title = "PEM certificate",
         description = """
             PEM certificate content for certificate-based authentication.
@@ -168,6 +178,10 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
                 .pemCertificate(new ByteArrayInputStream(rPemCert.getBytes(StandardCharsets.UTF_8)));
             httpClient.ifPresent(client -> certificateBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
             return certificateBuilder.build();
+        }
+        if (runContext.render(this.federatedToken).as(String.class).filter(StringUtils::isNotBlank).isPresent()) {
+            runContext.logger().debug("Azure DevOps authentication using Federated Token Credentials");
+            return FederatedCredentialService.credential(runContext, this.federatedToken, rTenantId, rClientId, httpClient);
         }
         runContext.logger().debug("Azure DevOps authentication using Default Azure Credentials");
         var builder = new DefaultAzureCredentialBuilder();

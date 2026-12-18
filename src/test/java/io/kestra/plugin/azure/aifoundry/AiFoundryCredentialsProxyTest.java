@@ -35,7 +35,8 @@ class AiFoundryCredentialsProxyTest {
                 httpClient,
                 Property.ofValue("fake-tenant"),
                 Property.ofValue("fake-client"),
-                Property.ofValue("fake-secret")
+                Property.ofValue("fake-secret"),
+                null
             );
 
             var start = System.nanoTime();

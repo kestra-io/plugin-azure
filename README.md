@@ -52,6 +52,18 @@
 * Full documentation can be found under [kestra.io/docs](https://kestra.io/docs)
 * Documentation for developing a plugin is included in the [Plugin Developer Guide](https://kestra.io/docs/plugin-developer-guide/).
 
+## Storage authentication
+
+Blob Storage, Data Lake Storage and Table storage tasks use the endpoint and the credentials exposed by each task. When several credentials are supplied, the client builders use this order:
+
+1. `connectionString`;
+2. `sharedKeyAccountName` together with `sharedKeyAccountAccessKey`;
+3. `sasToken`;
+4. `DefaultAzureCredential`.
+
+When none of the first three options is configured, the worker uses `DefaultAzureCredential`. It can obtain a service-principal identity from the worker environment (for example `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`), a managed identity, or another supported Azure credential source. This is a worker-level identity shared by flows running on that worker.
+
+Per-task `tenantId`, `clientId`, `clientSecret` and certificate properties are not yet exposed by the storage task base classes; issue [#411](https://github.com/kestra-io/plugin-azure/issues/411) tracks adding them so different flows can use different service principals. Copy, CopyList and SharedAccess still require an account key for signing operations that need one.
 
 ## License
 Apache 2.0 © [Kestra Technologies](https://kestra.io)

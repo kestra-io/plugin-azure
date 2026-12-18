@@ -47,4 +47,18 @@ class AiFoundryCredentialsTest {
             )
         );
     }
+
+    @Test
+    void blankFederatedTokenFailsInsteadOfFallingBack() {
+        assertThrows(
+            IllegalArgumentException.class, () -> AiFoundryCredentials.tokenCredential(
+                runContextFactory.of(),
+                Optional.empty(),
+                Property.ofValue("tenant"),
+                Property.ofValue("client"),
+                null,
+                Property.ofValue(" ")
+            )
+        );
+    }
 }

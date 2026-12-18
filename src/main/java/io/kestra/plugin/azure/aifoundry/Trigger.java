@@ -28,6 +28,7 @@ import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
@@ -104,10 +105,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection", secret = true)
     private Property<String> clientSecret;
 
-    @Schema(
-        title = "Azure federated token",
-        description = "OIDC token from an external identity provider, used with tenantId and clientId instead of clientSecret (workload identity federation). Rendered again on every token refresh."
-    )
+    @Schema(title = FederatedCredentialService.FEDERATED_TOKEN_TITLE, description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION)
     @ToString.Exclude
     @PluginProperty(group = "connection", secret = true)
     private Property<String> federatedToken;

@@ -101,4 +101,35 @@ class TriggerTest {
             assertThat(execution.isEmpty(), is(true));
         }
     }
+
+    @Test
+    void shouldForwardFederatedTokenToInnerTask() throws Exception {
+        WorkflowRuns runs = mock(WorkflowRuns.class);
+        when(runs.list("rg", "workflow", 25, null, com.azure.core.util.Context.NONE))
+            .thenReturn(LogicAppsTestHelper.paged());
+        LogicManager manager = LogicAppsTestHelper.managerWithRuns(runs);
+
+        var trigger = io.kestra.plugin.azure.logicapps.Trigger.builder()
+            .id("trigger")
+            .type(io.kestra.plugin.azure.logicapps.Trigger.class.getName())
+            .tenantId(Property.ofValue("tenant"))
+            .clientId(Property.ofValue("client"))
+            .federatedToken(Property.ofValue("token"))
+            .subscriptionId(Property.ofValue("subscription"))
+            .resourceGroupName(Property.ofValue("rg"))
+            .workflowName(Property.ofValue("workflow"))
+            .stateKey(Property.ofValue("trigger-forward-" + io.kestra.core.utils.IdUtils.create()))
+            .interval(Duration.ofSeconds(60))
+            .build();
+        var context = TestsUtils.mockTrigger(runContextFactory, trigger);
+        var credential = org.mockito.ArgumentCaptor.forClass(TokenCredential.class);
+
+        try (MockedStatic<LogicManager> mockedStatic = mockStatic(LogicManager.class)) {
+            mockedStatic.when(() -> LogicManager.authenticate(credential.capture(), any(AzureProfile.class))).thenReturn(manager);
+
+            trigger.evaluate(context.getKey(), context.getValue().context());
+        }
+
+        org.junit.jupiter.api.Assertions.assertInstanceOf(com.azure.identity.ClientAssertionCredential.class, credential.getValue());
+    }
 }

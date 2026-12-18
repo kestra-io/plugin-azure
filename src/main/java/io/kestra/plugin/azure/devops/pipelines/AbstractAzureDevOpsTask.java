@@ -125,10 +125,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> clientSecret;
 
-    @Schema(
-        title = "Federated token",
-        description = "OIDC token from an external identity provider, exchanged for an Entra access token (workload identity federation). Requires tenantId and clientId. Rendered again on every token refresh."
-    )
+    @Schema(title = FederatedCredentialService.FEDERATED_TOKEN_TITLE, description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     @PluginProperty(group = "connection", secret = true)
@@ -179,7 +176,7 @@ public abstract class AbstractAzureDevOpsTask extends Task implements AzureIdent
             httpClient.ifPresent(client -> certificateBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
             return certificateBuilder.build();
         }
-        if (runContext.render(this.federatedToken).as(String.class).filter(StringUtils::isNotBlank).isPresent()) {
+        if (this.federatedToken != null) {
             runContext.logger().debug("Azure DevOps authentication using Federated Token Credentials");
             return FederatedCredentialService.credential(runContext, this.federatedToken, rTenantId, rClientId, httpClient);
         }

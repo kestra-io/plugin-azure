@@ -24,31 +24,31 @@ final class AiFoundryCredentials {
         Property<String> clientId,
         Property<String> clientSecret,
         Property<String> federatedToken) throws IllegalVariableEvaluationException {
-        String renderedTenantId = render(runContext, tenantId);
-        String renderedClientId = render(runContext, clientId);
-        String renderedClientSecret = render(runContext, clientSecret);
-        String renderedFederatedToken = render(runContext, federatedToken);
+        var rTenantId = render(runContext, tenantId);
+        var rClientId = render(runContext, clientId);
+        var rClientSecret = render(runContext, clientSecret);
 
-        boolean hasTenantId = hasText(renderedTenantId);
-        boolean hasClientId = hasText(renderedClientId);
-        boolean hasClientSecret = hasText(renderedClientSecret);
-        boolean hasFederatedToken = hasText(renderedFederatedToken);
+        var hasTenantId = hasText(rTenantId);
+        var hasClientId = hasText(rClientId);
+        var hasClientSecret = hasText(rClientSecret);
+        // A set but blank federatedToken is rejected by the credential service, never a silent fallback.
+        var hasFederatedToken = federatedToken != null;
 
         if (hasTenantId || hasClientId || hasClientSecret || hasFederatedToken) {
             if (!hasTenantId || !hasClientId || (!hasClientSecret && !hasFederatedToken)) {
                 throw new IllegalArgumentException(
-                    "tenantId, clientId, and either clientSecret or federatedToken must all be set to use service principal authentication."
+                    "Set tenantId, clientId, and clientSecret or federatedToken to use service principal authentication."
                 );
             }
 
             if (!hasClientSecret) {
-                return FederatedCredentialService.credential(runContext, federatedToken, renderedTenantId, renderedClientId, httpClient);
+                return FederatedCredentialService.credential(runContext, federatedToken, rTenantId, rClientId, httpClient);
             }
 
             var secretBuilder = new ClientSecretCredentialBuilder()
-                .tenantId(renderedTenantId)
-                .clientId(renderedClientId)
-                .clientSecret(renderedClientSecret);
+                .tenantId(rTenantId)
+                .clientId(rClientId)
+                .clientSecret(rClientSecret);
             httpClient.ifPresent(client -> secretBuilder.httpClient(client).retryPolicy(AzureProxyService.credentialRetryPolicy()));
             return secretBuilder.build();
         }

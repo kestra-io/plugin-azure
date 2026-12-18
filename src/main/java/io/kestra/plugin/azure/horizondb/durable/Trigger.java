@@ -24,6 +24,7 @@ import io.kestra.core.models.triggers.TriggerContext;
 import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.azure.horizondb.AbstractHorizonDb;
 import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -120,8 +121,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
 
     @Schema(
         title = FederatedCredentialService.FEDERATED_TOKEN_TITLE,
-        description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION
-            + "The Entra access token it yields is used as the database password, so `username` must be the Entra principal name. Takes precedence over `useEntraId` unless `clientSecret` is set."
+        description = AbstractHorizonDb.FEDERATED_TOKEN_DESCRIPTION
     )
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude

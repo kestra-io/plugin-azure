@@ -103,7 +103,11 @@ public abstract class AbstractAiFoundryTask extends Task {
         throws IllegalVariableEvaluationException {
 
         String key = getApiKey(runContext);
-        return (key != null && !key.isBlank()) ? new KeyCredential(key) : null;
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        FederatedCredentialService.warnIfIgnored(runContext, federatedToken, "apiKey");
+        return new KeyCredential(key);
     }
 
     protected TokenCredential getTokenCredential(RunContext runContext)

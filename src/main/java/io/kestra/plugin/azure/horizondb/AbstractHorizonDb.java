@@ -50,6 +50,11 @@ import lombok.experimental.SuperBuilder;
 public abstract class AbstractHorizonDb<T extends Output> extends Task implements RunnableTask<T> {
     private static final Logger log = LoggerFactory.getLogger(AbstractHorizonDb.class);
 
+    public static final String FEDERATED_TOKEN_DESCRIPTION = """
+        OIDC token exchanged for an Entra access token (workload identity federation), which is then used as the database password, so `username` must be the Entra principal name.
+        Requires `tenantId` and `clientId`, and a federated credential on the app registration or managed identity with the audience `api://AzureADTokenExchange`.
+        Takes precedence over `useEntraId` unless `clientSecret` is set. `oidcToken()` does not work in triggers, which need a token rotated outside Kestra.
+        """;
     private static final String POSTGRES_ENTRA_SCOPE = "https://ossrdbms-aad.database.windows.net/.default";
     private static final String ENTRA_ID_AUTH_PLUGIN = "com.azure.identity.extensions.jdbc.postgresql.AzurePostgresqlAuthenticationPlugin";
 
@@ -123,8 +128,7 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
 
     @Schema(
         title = FederatedCredentialService.FEDERATED_TOKEN_TITLE,
-        description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION
-            + "The Entra access token it yields is used as the database password, so `username` must be the Entra principal name. Takes precedence over `useEntraId` unless `clientSecret` is set."
+        description = AbstractHorizonDb.FEDERATED_TOKEN_DESCRIPTION
     )
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude

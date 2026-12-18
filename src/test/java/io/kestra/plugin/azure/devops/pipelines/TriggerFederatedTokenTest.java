@@ -23,7 +23,7 @@ class TriggerFederatedTokenTest {
     @Test
     void shouldForwardFederatedTokenToInnerTask() throws Exception {
         var trigger = Trigger.builder()
-            .id(IdUtils.create())
+            .id("trigger-%s".formatted(IdUtils.create()))
             .type(Trigger.class.getName())
             .tenantId(Property.ofValue("tenant"))
             .clientId(Property.ofValue("client"))

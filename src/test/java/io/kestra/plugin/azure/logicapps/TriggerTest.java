@@ -10,6 +10,7 @@ import org.mockito.MockedStatic;
 
 import com.azure.core.credential.TokenCredential;
 import com.azure.core.management.profile.AzureProfile;
+import com.azure.core.util.Context;
 import com.azure.identity.ClientAssertionCredential;
 import com.azure.resourcemanager.logic.LogicManager;
 import com.azure.resourcemanager.logic.models.WorkflowRuns;
@@ -109,12 +110,12 @@ class TriggerTest {
     @Test
     void shouldForwardFederatedTokenToInnerTask() throws Exception {
         var runs = mock(WorkflowRuns.class);
-        when(runs.list("rg", "workflow", 25, null, com.azure.core.util.Context.NONE))
+        when(runs.list("rg", "workflow", 25, null, Context.NONE))
             .thenReturn(LogicAppsTestHelper.paged());
         var manager = LogicAppsTestHelper.managerWithRuns(runs);
 
         var trigger = Trigger.builder()
-            .id("trigger")
+            .id("trigger-%s".formatted(IdUtils.create()))
             .type(Trigger.class.getName())
             .tenantId(Property.ofValue("tenant"))
             .clientId(Property.ofValue("client"))

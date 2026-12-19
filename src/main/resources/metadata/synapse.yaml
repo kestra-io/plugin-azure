@@ -1,8 +1,8 @@
 group: io.kestra.plugin.azure.synapse
 name: "synapse"
 title: "Azure Synapse"
-description: "Tasks for Azure Synapse Analytics to submit and manage Spark batch jobs on Synapse Spark pools."
-body: "Provide Azure AD credentials plus workspace endpoint and Spark pool name; submit Spark batch jobs with application files, arguments, and resource configurations for distributed data processing."
+description: "Tasks and triggers for Azure Synapse Analytics to run T-SQL queries on dedicated and serverless SQL pools and to submit and manage Spark batch jobs on Synapse Spark pools."
+body: "Run single or multi-statement T-SQL queries over JDBC with FETCH, FETCH_ONE, STORE or NONE result handling, authenticating with Microsoft Entra ID or a SQL username and password, and start flows when a query returns rows. Provide Azure AD credentials plus workspace endpoint and Spark pool name to submit Spark batch jobs with application files, arguments, and resource configurations for distributed data processing."
 videos: []
 createdBy: "Kestra Core Team"
 managedBy: "Kestra Core Team"

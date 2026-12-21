@@ -83,14 +83,18 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
 
     @Schema(
         title = "Username",
-        description = "Required unless useEntraId is true and the Entra ID token carries the identity. With federatedToken, set it to the Entra principal name."
+        description = """
+            Required unless useEntraId is true and the Entra ID token carries the identity. With federatedToken, set it to the Entra principal name.
+            """
     )
     @PluginProperty(group = "connection")
     private Property<String> username;
 
     @Schema(
         title = "Password",
-        description = "Required unless useEntraId is true or federatedToken is set."
+        description = """
+            Required unless useEntraId is true or federatedToken is set.
+            """
     )
     @PluginProperty(secret = true, group = "connection")
     @ToString.Exclude
@@ -106,14 +110,18 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
 
     @Schema(
         title = "Azure tenant id",
-        description = "Used with clientId/clientSecret for service principal authentication when useEntraId is true, or with clientId and federatedToken. Ignored otherwise."
+        description = """
+            Used with clientId/clientSecret for service principal authentication when useEntraId is true, or with clientId and federatedToken. Ignored otherwise.
+            """
     )
     @PluginProperty(group = "connection")
     private Property<String> tenantId;
 
     @Schema(
         title = "Azure client id",
-        description = "Used with tenantId/clientSecret for service principal authentication when useEntraId is true, or with tenantId and federatedToken. Ignored otherwise."
+        description = """
+            Used with tenantId/clientSecret for service principal authentication when useEntraId is true, or with tenantId and federatedToken. Ignored otherwise.
+            """
     )
     @PluginProperty(group = "connection")
     private Property<String> clientId;
@@ -172,20 +180,10 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
         var rTenantId = runContext.render(tenantId).as(String.class).orElse(null);
         var rClientId = runContext.render(clientId).as(String.class).orElse(null);
         var rClientSecret = runContext.render(clientSecret).as(String.class).orElse(null);
-        if (federatedToken != null) {
-            if (rUseEntraId && StringUtils.isNotBlank(rClientSecret)) {
-                FederatedCredentialService.warnIfIgnored(runContext, federatedToken, "clientSecret");
-            } else {
-                if (StringUtils.isBlank(rUsername)) {
-                    throw new IllegalArgumentException("federatedToken requires username set to the Entra principal name.");
-                }
-                if (rPassword != null) {
-                    runContext.logger().warn("password is ignored because federatedToken is set.");
-                }
-                var credential = FederatedCredentialService.credential(runContext, federatedToken, rTenantId, rClientId, Optional.empty());
-                rPassword = credential.getTokenSync(new TokenRequestContext().addScopes(POSTGRES_ENTRA_SCOPE)).getToken();
-                rUseEntraId = false;
-            }
+        var federatedPassword = resolveFederatedPassword(runContext, federatedToken, rUseEntraId, rUsername, rPassword, rTenantId, rClientId, rClientSecret);
+        if (federatedPassword != null) {
+            rPassword = federatedPassword;
+            rUseEntraId = false;
         }
         boolean rSsl = runContext.render(ssl).as(Boolean.class).orElse(true);
 
@@ -215,6 +213,36 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
         } finally {
             this.runningConnection = null;
         }
+    }
+
+    /**
+     * Exchanges the federated token for an Entra access token used as the JDBC password.
+     * Returns null when federatedToken is unset, or when useEntraId with a clientSecret takes precedence.
+     */
+    static String resolveFederatedPassword(
+        RunContext runContext,
+        Property<String> federatedToken,
+        boolean useEntraId,
+        String username,
+        String password,
+        String tenantId,
+        String clientId,
+        String clientSecret) throws Exception {
+        if (federatedToken == null) {
+            return null;
+        }
+        if (useEntraId && StringUtils.isNotBlank(clientSecret)) {
+            FederatedCredentialService.warnIfIgnored(runContext, federatedToken, "clientSecret");
+            return null;
+        }
+        if (StringUtils.isBlank(username)) {
+            throw new IllegalArgumentException("federatedToken requires username set to the Entra principal name.");
+        }
+        if (password != null) {
+            runContext.logger().warn("password is ignored because federatedToken is set.");
+        }
+        var credential = FederatedCredentialService.credential(runContext, federatedToken, tenantId, clientId, Optional.empty());
+        return credential.getTokenSync(new TokenRequestContext().addScopes(POSTGRES_ENTRA_SCOPE)).getToken();
     }
 
     /**

@@ -146,6 +146,9 @@ configurations.all {
         force "org.apache.qpid:proton-j:0.35.0"
         // SEC-0160: azure-batch -> adal4j -> oauth2-oidc-sdk:6.5 caps json-smart at 2.3 (CVE-2021-27568, CVE-2023-1370).
         force "net.minidev:json-smart:2.6.1"
+        // Without openai-java, azure-batch falls back to okhttp 3.12.12 and okio 1.15.0 (CVE-2021-0341, CVE-2023-3635).
+        force "com.squareup.okhttp3:okhttp:4.12.0"
+        force "com.squareup.okhttp3:logging-interceptor:4.12.0"
     }
 }
 

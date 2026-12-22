@@ -105,9 +105,17 @@ dependencies {
     api(group: 'com.azure', name: 'azure-analytics-synapse-spark', version: '1.0.0-beta.5', kestraProvidedJackson)
 
     // Azure AI Inference SDK (chat completions, embeddings)
-    implementation("com.azure:azure-ai-inference:1.0.0-beta.5", kestraProvidedJackson)
+    implementation("com.azure:azure-ai-inference:1.0.0-beta.5") {
+        kestraProvidedJackson(it)
+        // Test library wrongly declared as a runtime dependency
+        exclude group: 'com.azure', module: 'azure-core-test'
+    }
     // Azure AI Projects SDK (agents via PersistentAgentsClient, evaluations, deployments)
-    implementation("com.azure:azure-ai-projects:1.0.0-beta.2", kestraProvidedJackson)
+    implementation("com.azure:azure-ai-projects:1.0.0-beta.2") {
+        kestraProvidedJackson(it)
+        // Only used by InferenceClient, which we do not use. Remove when porting to azure-ai-projects 2.x.
+        exclude group: 'com.openai'
+    }
     implementation("com.azure:azure-ai-agents-persistent:1.0.0-beta.2", kestraProvidedJackson)
 
     // Shared kernel library
@@ -128,6 +136,8 @@ dependencies {
 // (EvalCreateParams + TestingCriterionAzureAIEvaluator), which has no Azure ML dataset data source.
 // Pin the version the aifoundry tasks were written against until they are ported to that model.
 configurations.all {
+    // HTTP/3 is never enabled, so the quiche natives are dead weight
+    exclude group: 'io.netty', module: 'netty-codec-native-quic'
     resolutionStrategy {
         force "com.azure:azure-ai-projects:1.0.0-beta.2"
         // SEC-0369: platform BOM pins guava 33.7.1-jre, remove once it ships >= 33.7.2.
@@ -192,6 +202,8 @@ dependencies {
     testImplementation "org.hamcrest:hamcrest-library"
     testImplementation 'org.mockito:mockito-inline:5.2.0'
     testImplementation 'org.wiremock:wiremock-jetty12:3.13.2'
+    // Mockito needs the OpenAI types to mock AIProjectClientBuilder
+    testRuntimeOnly "com.openai:openai-java:2.3.0"
 }
 
 /**********************************************************************************************************************\

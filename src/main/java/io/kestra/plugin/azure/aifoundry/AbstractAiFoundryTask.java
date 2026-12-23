@@ -14,6 +14,7 @@ import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -59,6 +60,11 @@ public abstract class AbstractAiFoundryTask extends Task {
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> clientSecret;
 
+    @Schema(title = FederatedCredentialService.FEDERATED_TOKEN_TITLE, description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION)
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    protected Property<String> federatedToken;
+
     @Schema(
         title = AzureProxies.PROXY_TITLE,
         description = AzureProxies.PROXY_DESCRIPTION,
@@ -97,12 +103,16 @@ public abstract class AbstractAiFoundryTask extends Task {
         throws IllegalVariableEvaluationException {
 
         String key = getApiKey(runContext);
-        return (key != null && !key.isBlank()) ? new KeyCredential(key) : null;
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        FederatedCredentialService.warnIfIgnored(runContext, federatedToken, "apiKey");
+        return new KeyCredential(key);
     }
 
     protected TokenCredential getTokenCredential(RunContext runContext)
         throws IllegalVariableEvaluationException {
 
-        return AiFoundryCredentials.tokenCredential(runContext, proxyHttpClient(runContext), tenantId, clientId, clientSecret);
+        return AiFoundryCredentials.tokenCredential(runContext, proxyHttpClient(runContext), tenantId, clientId, clientSecret, federatedToken);
     }
 }

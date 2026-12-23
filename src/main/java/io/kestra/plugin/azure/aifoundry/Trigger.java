@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.azure.ai.projects.AIProjectClientBuilder;
-import com.azure.ai.projects.EvaluationsClient;
 import com.azure.ai.projects.models.Evaluation;
-import com.azure.core.credential.TokenCredential;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.util.BinaryData;
 
@@ -30,6 +28,7 @@ import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.azure.client.AzureProxies;
 import io.kestra.plugin.azure.shared.AzureProxyService;
+import io.kestra.plugin.azure.shared.FederatedCredentialService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
@@ -106,6 +105,11 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection", secret = true)
     private Property<String> clientSecret;
 
+    @Schema(title = FederatedCredentialService.FEDERATED_TOKEN_TITLE, description = FederatedCredentialService.FEDERATED_TOKEN_DESCRIPTION)
+    @ToString.Exclude
+    @PluginProperty(group = "connection", secret = true)
+    private Property<String> federatedToken;
+
     @Schema(
         title = AzureProxies.PROXY_TITLE,
         description = AzureProxies.PROXY_DESCRIPTION,
@@ -161,7 +165,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .orElseThrow(() -> new IllegalArgumentException("endpoint is required"));
 
         var httpClient = AzureProxyService.httpClient(runContext, this.proxy);
-        var credential = AiFoundryCredentials.tokenCredential(runContext, httpClient, tenantId, clientId, clientSecret);
+        var credential = AiFoundryCredentials.tokenCredential(runContext, httpClient, tenantId, clientId, clientSecret, federatedToken);
 
         var evalClientBuilder = new AIProjectClientBuilder()
             .endpoint(endpointStr)

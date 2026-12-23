@@ -39,6 +39,21 @@ import lombok.experimental.SuperBuilder;
                     clientId: "{{ secret('SERVICE_PRINCIPAL_CLIENT_ID') }}"
                     clientSecret: "{{ secret('SERVICE_PRINCIPAL_CLIENT_SECRET') }}"
                 """
+        ),
+        @Example(
+            title = "Authenticate with a Kestra Enterprise OIDC token (workload identity federation, Kestra Enterprise 2.1+), no stored client secret.",
+            full = true,
+            code = """
+                id: azure_get_token_federated
+                namespace: company.team
+
+                tasks:
+                  - id: get_access_token
+                    type: io.kestra.plugin.azure.auth.OauthAccessToken
+                    tenantId: "{{ secret('SERVICE_PRINCIPAL_TENANT_ID') }}"
+                    clientId: "{{ secret('SERVICE_PRINCIPAL_CLIENT_ID') }}"
+                    federatedToken: "{{ oidcToken(audience='api://AzureADTokenExchange') }}"
+                """
         )
     }
 )

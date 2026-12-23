@@ -119,7 +119,7 @@ dependencies {
     implementation("com.azure:azure-ai-agents-persistent:1.0.0-beta.2", kestraProvidedJackson)
 
     // Shared kernel library
-    implementation 'io.kestra.plugin:plugin-azure-lib:1.3.3'
+    implementation 'io.kestra.plugin:plugin-azure-lib:1.3.4'
 
     // Shared resource Fetch contract (AWS, GCP, Azure)
     api 'io.kestra.plugin:plugin-cloud-providers-lib:1.0.0'

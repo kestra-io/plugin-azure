@@ -41,7 +41,7 @@ import lombok.experimental.SuperBuilder;
                 """
         ),
         @Example(
-            title = "Authenticate with a Kestra Enterprise OIDC token (workload identity federation), no stored client secret.",
+            title = "Authenticate with a Kestra Enterprise OIDC token (workload identity federation, Kestra Enterprise 2.1+), no stored client secret.",
             full = true,
             code = """
                 id: azure_get_token_federated

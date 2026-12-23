@@ -238,6 +238,9 @@ public abstract class AbstractHorizonDb<T extends Output> extends Task implement
         if (StringUtils.isBlank(username)) {
             throw new IllegalArgumentException("federatedToken requires username set to the Entra principal name.");
         }
+        if (StringUtils.isNotBlank(clientSecret)) {
+            runContext.logger().warn("clientSecret is ignored because federatedToken is set and useEntraId is false.");
+        }
         if (password != null) {
             runContext.logger().warn("password is ignored because federatedToken is set.");
         }

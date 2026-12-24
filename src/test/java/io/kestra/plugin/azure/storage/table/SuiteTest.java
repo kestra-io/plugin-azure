@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -173,5 +174,61 @@ class SuiteTest {
         });
 
         assertThat(e.getValue().getErrorCode(), is(TableErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    @Test
+    void shouldKeepExpressionsFromFileAsText() throws Exception {
+        var partitionKey = IdUtils.create();
+        var output = new ByteArrayOutputStream();
+        FileSerde.write(output, row(partitionKey, "{{ 7 * 7 }}"));
+        var uri = storageInterface.put(TenantService.MAIN_TENANT, null, URI.create("/" + IdUtils.create() + ".ion"), new ByteArrayInputStream(output.toByteArray()));
+
+        assertStoredValue(uri.toString(), Map.of(), partitionKey);
+    }
+
+    @Test
+    void shouldRenderInlineMapOnce() throws Exception {
+        var partitionKey = IdUtils.create();
+
+        assertStoredValue(row(partitionKey, "{{ value }}"), Map.of("value", "{{ 7 * 7 }}"), partitionKey);
+    }
+
+    @Test
+    void shouldRenderInlineListOnce() throws Exception {
+        var partitionKey = IdUtils.create();
+
+        assertStoredValue(java.util.List.of(row(partitionKey, "{{ value }}")), Map.of("value", "{{ 7 * 7 }}"), partitionKey);
+    }
+
+    // Data returns lists of Map.of() unrendered, real flows produce LinkedHashMap
+    private Map<String, Object> row(String partitionKey, String value) {
+        var row = new LinkedHashMap<String, Object>();
+        row.put("partitionKey", partitionKey);
+        row.put("rowKey", "row");
+        row.put("properties", new LinkedHashMap<>(Map.of("value", value)));
+        return row;
+    }
+
+    private void assertStoredValue(Object from, Map<String, Object> variables, String partitionKey) throws Exception {
+        var runContext = runContextFactory.of(variables);
+
+        Bulk.builder()
+            .endpoint(Property.ofValue(this.endpoint))
+            .connectionString(Property.ofValue(connectionString))
+            .table(Property.ofValue(this.table))
+            .from(from)
+            .build()
+            .run(runContext);
+
+        var output = Get.builder()
+            .endpoint(Property.ofValue(this.endpoint))
+            .connectionString(Property.ofValue(connectionString))
+            .table(Property.ofValue(this.table))
+            .partitionKey(Property.ofValue(partitionKey))
+            .rowKey(Property.ofValue("row"))
+            .build()
+            .run(runContext);
+
+        assertThat(output.getRow().getProperties().get("value"), is("{{ 7 * 7 }}"));
     }
 }

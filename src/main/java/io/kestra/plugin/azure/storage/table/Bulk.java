@@ -7,7 +7,6 @@ import com.azure.data.tables.TableClient;
 import com.azure.data.tables.models.TableTransactionAction;
 import com.azure.data.tables.models.TableTransactionActionType;
 
-import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
 import io.kestra.core.models.annotations.Plugin;
@@ -90,7 +89,7 @@ public class Bulk extends AbstractTableStorage implements RunnableTask<Bulk.Outp
             .read(runContext)
             .map(throwFunction(row ->
             {
-                Entity entity = this.createEntity(runContext, row);
+                Entity entity = this.createEntity(row);
 
                 return new TableTransactionAction(entity.getType() != null ? entity.getType() : runContext.render(defaultType).as(TableTransactionActionType.class).orElseThrow(), entity.to());
             }))
@@ -112,9 +111,10 @@ public class Bulk extends AbstractTableStorage implements RunnableTask<Bulk.Outp
     }
 
     @SuppressWarnings("unchecked")
-    private Entity createEntity(RunContext runContext, Object row) throws IllegalVariableEvaluationException {
+    private Entity createEntity(Object row) {
         if (row instanceof Map<?, ?> rowMap) {
-            Map<String, Object> map = runContext.render((Map<String, Object>) rowMap);
+            // Data already rendered the rows written in the flow, rows read from a file are kept as text
+            Map<String, Object> map = (Map<String, Object>) rowMap;
             return Entity.builder()
                 .partitionKey((String) map.get("partitionKey"))
                 .rowKey((String) map.get("rowKey"))

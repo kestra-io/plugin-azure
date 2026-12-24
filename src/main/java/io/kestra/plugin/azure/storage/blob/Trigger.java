@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.LoggerFactory;
@@ -40,6 +41,7 @@ import io.kestra.plugin.azure.storage.blob.abstracts.ActionInterface;
 import io.kestra.plugin.azure.storage.blob.services.BlobService;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import reactor.core.Disposable;
@@ -185,12 +187,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     private Property<ListInterface.Filter> filter = Property.ofValue(Filter.FILES);
 
     @Schema(
-        title = "The maximum number of files to retrieve at once",
-        description = "Limits the number of blobs retrieved per polling interval. If not specified, all matching blobs will be retrieved."
+        title = "Max files",
+        description = """
+            The maximum number of new or updated blobs to process per evaluation. Blobs already seen do not count toward this limit, and the remaining new or updated blobs are processed on later evaluations. Defaults to 25, minimum 1.
+            """
     )
     @Builder.Default
     @PluginProperty(group = "execution")
-    private Property<Integer> maxFiles = Property.ofValue(25);
+    private Property<@Min(1) Integer> maxFiles = Property.ofValue(25);
 
     @Builder.Default
     private final Property<On> on = Property.ofValue(On.CREATE_OR_UPDATE);
@@ -273,7 +277,9 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var asyncClient = BlobService.asyncClient(
             this.endpoint, this.connectionString, this.sharedKeyAccountName, this.sharedKeyAccountAccessKey, this.sasToken, this.proxy, runContext
         );
-        var containerAsyncClient = asyncClient.getBlobContainerAsyncClient(runContext.render(this.container).as(String.class).orElseThrow());
+        var rContainer = runContext.render(this.container).as(String.class)
+            .orElseThrow(() -> new IllegalArgumentException("`container` is required: set the name of the Blob container to watch."));
+        var containerAsyncClient = asyncClient.getBlobContainerAsyncClient(rContainer);
 
         var options = new ListBlobsOptions().setPrefix(runContext.render(this.prefix).as(String.class).orElse(null));
 
@@ -284,9 +290,11 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         var renderedFilter = runContext.render(this.filter).as(Filter.class).orElse(Filter.FILES);
         var rMaxFiles = runContext.render(this.maxFiles).as(Integer.class).orElse(25);
 
+        var previousState = readState(runContext, rStateKey, rStateTtl);
         var listLatch = new CountDownLatch(1);
         var error = new AtomicReference<Throwable>();
         var list = new ArrayList<Blob>();
+        var toFireCount = new AtomicInteger();
 
         var listDisposable = flux
             .filter(item ->
@@ -301,7 +309,12 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
                 return true;
             })
             .map(item -> Blob.of(containerAsyncClient.getBlobContainerName(), item))
-            .take(rMaxFiles)
+            // Already seen blobs do not count toward maxFiles, otherwise they hide newer blobs when action is NONE.
+            .takeUntil(blob ->
+            {
+                var candidate = candidate(rContainer, blob);
+                return shouldFire(previousState.get(candidate.uri()), candidate.version(), rOn) && toFireCount.incrementAndGet() >= rMaxFiles;
+            })
             .subscribe(
                 list::add,
                 err ->
@@ -326,21 +339,15 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             return Optional.empty();
         }
 
-        if (list.size() == rMaxFiles) {
-            runContext.logger().warn("Listing returned {} blobs but maxFiles limit is {}. More blobs may remain.", list.size(), rMaxFiles);
+        if (toFireCount.get() >= rMaxFiles) {
+            runContext.logger().warn("Reached the maxFiles limit of {}. More blobs may remain and will be picked up on the next poll.", rMaxFiles);
         }
 
-        var previousState = readState(runContext, rStateKey, rStateTtl);
         var rAction = runContext.render(this.action).as(ActionInterface.Action.class).orElse(null);
         var firing = new ArrayList<Map.Entry<Blob, ChangeType>>();
 
         for (var blob : list) {
-            var uri = String.format("az://%s/%s", runContext.render(container).as(String.class).orElse(""), blob.getName());
-            var modifiedAt = Optional.ofNullable(blob.getLastModified()).map(OffsetDateTime::toInstant).orElse(Instant.now());
-            var version = Optional.ofNullable(blob.getETag()).orElse(String.valueOf(modifiedAt.toEpochMilli()));
-
-            var candidate = StatefulTriggerService.Entry.candidate(uri, version, modifiedAt);
-            var stateChange = computeAndUpdateState(previousState, candidate, rOn);
+            var stateChange = computeAndUpdateState(previousState, candidate(rContainer, blob), rOn);
 
             if (stateChange.fire()) {
                 firing.add(Map.entry(blob, stateChange.isNew() ? ChangeType.CREATE : ChangeType.UPDATE));
@@ -421,6 +428,12 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         BlobService.archive(actionBlobs, rAction, this.moveTo, moveTargets, runContext, this, this, this.proxy);
         var output = Output.builder().blobs(toFire).build();
         return Optional.of(TriggerService.generateExecution(this, conditionContext, context, output));
+    }
+
+    private static StatefulTriggerService.Entry candidate(String container, Blob blob) {
+        var modifiedAt = Optional.ofNullable(blob.getLastModified()).map(OffsetDateTime::toInstant).orElse(Instant.now());
+        var version = Optional.ofNullable(blob.getETag()).orElse(String.valueOf(modifiedAt.toEpochMilli()));
+        return StatefulTriggerService.Entry.candidate("az://%s/%s".formatted(container, blob.getName()), version, modifiedAt);
     }
 
     @Builder

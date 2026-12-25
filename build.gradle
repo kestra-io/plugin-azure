@@ -119,10 +119,10 @@ dependencies {
     implementation("com.azure:azure-ai-agents-persistent:1.0.0-beta.2", kestraProvidedJackson)
 
     // Shared kernel library
-    implementation 'io.kestra.plugin:plugin-azure-lib:1.3.4'
+    implementation 'io.kestra.plugin:plugin-azure-lib:1.3.5'
 
     // Shared resource Fetch contract (AWS, GCP, Azure)
-    api 'io.kestra.plugin:plugin-cloud-providers-lib:1.0.0'
+    api 'io.kestra.plugin:plugin-cloud-providers-lib:1.0.1'
 
     // Azure HorizonDB (PostgreSQL wire protocol + Entra ID auth extension)
     implementation "org.postgresql:postgresql:42.7.15"
@@ -204,7 +204,7 @@ dependencies {
     testImplementation "org.hamcrest:hamcrest"
     testImplementation "org.hamcrest:hamcrest-library"
     testImplementation 'org.mockito:mockito-inline:5.2.0'
-    testImplementation 'org.wiremock:wiremock-jetty12:3.13.2'
+    testImplementation 'org.wiremock:wiremock-jetty12:3.13.3'
     // Mockito needs the OpenAI types to mock AIProjectClientBuilder
     testRuntimeOnly "com.openai:openai-java:2.3.0"
 }
